@@ -1,0 +1,122 @@
+# ============================================
+# PACOTES
+# ============================================
+use("ggplot2")
+
+
+# ============================================
+# EXEMPLO 1
+# ============================================
+ggplot() +
+  grafico_de_barras(
+    data = mtcars,
+    variavel = cyl,
+    cor = "blue",
+    escala = 1.2,
+    quant = 1,
+    percentual = T) +
+  labs(
+    title = "Distribuição por número de cilindros",
+    x = "Número de Cilindros", y = "Frequência Absoluta") +
+  meu_tema(estilo = 2, fonte = "sans")
+
+
+# ============================================
+# EXEMPLO 2
+# ============================================
+set.seed(123)
+n <- 200
+categorias_escolaridade <- c("Fundamental", "Médio", "Superior", "Pós-Graduação")
+sexo_niveis <- c("Masculino", "Feminino", "Indefinido")
+dados_simulados <- data.frame(
+  escolaridade = sample(categorias_escolaridade, n, replace = TRUE, prob = c(0.2, 0.4, 0.3, 0.1)),
+  sexo = sample(sexo_niveis, n, replace = TRUE)
+)
+
+# 2. Plot com as novas funcionalidades
+ggplot() +
+  grafico_de_barras_agrupadas(
+    data = dados_simulados,
+    variavel = c(escolaridade, sexo),
+    cor_grupo = c("blue", "deeppink", "yellow"),
+    horizontal = FALSE,  
+    escala = 1.2) +
+  labs(
+    title = "Nível de Escolaridade por Sexo",
+    subtitle = "Destaque para a maior escolaridade em cada grupo de sexo",
+    x = "Escolaridade",
+    y = "Contagem (n)",
+    fill = "Sexo"
+  ) +
+  meu_tema(estilo = 2, fonte = "sans")
+
+
+# ============================================
+# EXEMPLO 3
+# ============================================
+dados_casos <- data.frame(
+  ano = 2007:2019,
+  total_casos_ano = c(5795, 21711, 61428, 26282, 21720, 21277, 31399,
+                      6322, 19778, 28075, 3102, 3874, 18569)
+)
+
+ggplot() +
+  grafico_de_barras(
+    data       = dados_casos,
+    variavel   = ano,
+    valor      = total_casos_ano,
+    freq_min   = 5000,
+    cor        = "#d62728",
+    ordem_original = T,
+    percentual = T) + 
+  labs(
+    title    = "Total de casos por ano",
+    subtitle = "Anos com total de casos <= 5000 agrupados em 'Outros'",
+    x = "Ano", y = "Total de Casos(milhares)") +
+  meu_tema(estilo = 2, fonte = "sans", inclinar = T) + escala_eixo(y)
+
+
+# ============================================
+# EXEMPLO 4 - HISTOGRAMAS 
+# ============================================
+set.seed(42)
+
+# Banco 1: notas de alunos em três disciplinas
+df_notas <- data.frame(
+  disciplina = sample(c("Matematica", "Portugues", "Ciencias"), 300, replace = TRUE),
+  nota       = c(rnorm(100, 68, 12), rnorm(100, 74, 10), rnorm(100, 71, 14)) |>
+    pmax(0) |> pmin(100)
+)
+
+# Banco 2: medidas corporais
+df_corpo <- data.frame(
+  peso   = rnorm(200, 72, 12),
+  altura = rnorm(200, 170, 10),
+  idade  = rnorm(200, 35, 8)
+)
+
+
+# ── G1: histograma_densidade ─────────────────────────────────────
+ggplot() + histograma_densidade(df_notas, nota, cor = "royalblue1",
+                           intervalos = 20, media = TRUE) +
+  labs(title = "Distribuicao das Notas", x = "Nota", y = "Densidade") +
+  meu_tema(estilo = 2)
+
+
+# ── G2: histograma_grupos ────────────────────────────────────────
+ggplot() + histograma_grupos(df_corpo,
+                        variavel = c(peso, altura, idade),
+                        cor      = c("darkorange", "darkblue", "green"),
+                        intervalos = 20, media = TRUE) +
+  labs(title = "Distribuicao das Medidas Corporais",
+       x = "Valor", y = "Densidade") +
+  meu_tema(estilo = 2)
+
+
+# ── G3: histograma_paineis ───────────────────────────────────────
+ggplot() + histograma_paineis(df_notas,
+                         variavel   = c(nota, disciplina),
+                         cor        = c("firebrick", "darkblue", "orange"),
+                         intervalos = 20, media = TRUE) +
+  labs(title = "Distribuicao por Disciplina", x = "Nota", y = "Densidade") +
+  meu_tema(estilo = 2, fonte = "Times New Roman")

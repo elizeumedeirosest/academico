@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" demote-non-dropping-particle="never" default-locale="pt-BR">
+  <info>
+    <title>Associação Brasileira de Normas Técnicas (ABNT)</title>
+    <id>http://www.zotero.org/styles/associacao-brasileira-de-normas-tecnicas</id>
+    <link href="http://www.zotero.org/styles/associacao-brasileira-de-normas-tecnicas" rel="self"/>
+    <link href="http://www.abnt.org.br/" rel="documentation"/>
+    <author>
+      <name>Juliana Geyna Régis</name>
+      <email>juliana.regis@ibict.br</email>
+    </author>
+    <contributor>
+      <name>Eduardo Michelotti Bettoni</name>
+      <email>webmaster@aprender.ead.unb.br</email>
+    </contributor>
+    <category citation-format="author-date"/>
+    <category field="generic-base"/>
+    <summary>ABNT NBR 6023:2018 e NBR 10520:2023</summary>
+    <updated>2024-01-01T00:00:00+00:00</updated>
+    <rights license="http://creativecommons.org/licenses/by-sa/3.0/">This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 License</rights>
+  </info>
+
+  <locale xml:lang="pt-BR">
+    <terms>
+      <term name="month-01" form="short">jan.</term>
+      <term name="month-02" form="short">fev.</term>
+      <term name="month-03" form="short">mar.</term>
+      <term name="month-04" form="short">abr.</term>
+      <term name="month-05" form="short">maio</term>
+      <term name="month-06" form="short">jun.</term>
+      <term name="month-07" form="short">jul.</term>
+      <term name="month-08" form="short">ago.</term>
+      <term name="month-09" form="short">set.</term>
+      <term name="month-10" form="short">out.</term>
+      <term name="month-11" form="short">nov.</term>
+      <term name="month-12" form="short">dez.</term>
+      <term name="editor" form="short">
+        <single>ed.</single>
+        <multiple>eds.</multiple>
+      </term>
+      <term name="edition" form="short">ed.</term>
+      <term name="translator" form="short">trad.</term>
+      <term name="no date">sem data</term>
+      <term name="no date" form="short">s.d.</term>
+      <term name="accessed">acesso em</term>
+      <term name="in">In</term>
+      <term name="et-al">et al.</term>
+      <term name="and">e</term>
+      <term name="page" form="short">
+        <single>p.</single>
+        <multiple>p.</multiple>
+      </term>
+      <term name="volume" form="short">v.</term>
+      <term name="issue" form="short">n.</term>
+    </terms>
+  </locale>
+
+  <!-- ── Macros ─────────────────────────────────────────────── -->
+
+  <macro name="author">
+    <names variable="author">
+      <name form="long" name-as-sort-order="all" sort-separator=", "
+            delimiter="; " delimiter-precedes-last="always">
+        <name-part name="family" text-case="uppercase"/>
+        <name-part name="given"/>
+      </name>
+      <et-al term="et-al" font-style="italic"/>
+      <substitute>
+        <names variable="editor"/>
+        <names variable="translator"/>
+        <text macro="title"/>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="author-short">
+    <names variable="author">
+      <name form="short" name-as-sort-order="all" sort-separator=", "
+            delimiter="; " delimiter-precedes-last="always">
+        <name-part name="family" text-case="uppercase"/>
+      </name>
+      <et-al term="et-al" font-style="italic"/>
+      <substitute>
+        <names variable="editor"/>
+        <names variable="translator"/>
+        <text variable="title" form="short"/>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="author-count">
+    <names variable="author">
+      <name form="count"/>
+    </names>
+  </macro>
+
+  <macro name="editor">
+    <names variable="editor">
+      <name form="long" name-as-sort-order="all" sort-separator=", "
+            delimiter="; " delimiter-precedes-last="always">
+        <name-part name="family" text-case="uppercase"/>
+        <name-part name="given"/>
+      </name>
+      <label form="short" prefix=" (" suffix=")"/>
+    </names>
+  </macro>
+
+  <macro name="translator">
+    <names variable="translator">
+      <name form="long" delimiter="; ">
+        <name-part name="family" text-case="uppercase"/>
+        <name-part name="given"/>
+      </name>
+      <label form="short" prefix=" (" suffix=")"/>
+    </names>
+  </macro>
+
+  <macro name="title">
+    <choose>
+      <if type="book thesis" match="any">
+        <text variable="title" font-weight="bold"/>
+      </if>
+      <else-if type="chapter paper-conference" match="any">
+        <text variable="title"/>
+      </else-if>
+      <else>
+        <text variable="title" font-weight="bold"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="container-title">
+    <choose>
+      <if type="chapter paper-conference" match="any">
+        <text variable="container-title" font-weight="bold"/>
+      </if>
+      <else>
+        <text variable="container-title" font-weight="bold"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="year-date">
+    <choose>
+      <if variable="issued">
+        <date variable="issued">
+          <date-part name="year"/>
+        </date>
+      </if>
+      <else>
+        <text term="no date" form="short"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="year-date-full">
+    <choose>
+      <if variable="issued">
+        <date variable="issued">
+          <date-part name="day" suffix=" "/>
+          <date-part name="month" form="short" suffix=" "/>
+          <date-part name="year"/>
+        </date>
+      </if>
+      <else>
+        <text term="no date" form="short"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="edition">
+    <choose>
+      <if is-numeric="edition">
+        <group delimiter=" ">
+          <number variable="edition" form="ordinal"/>
+          <text term="edition" form="short"/>
+        </group>
+      </if>
+      <else>
+        <text variable="edition"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="publisher">
+    <group delimiter=": ">
+      <text variable="publisher-place"/>
+      <text variable="publisher"/>
+    </group>
+  </macro>
+
+  <macro name="access">
+    <choose>
+      <if variable="URL">
+        <group>
+          <text value="Disponível em: "/>
+          <text variable="URL"/>
+          <text value=". "/>
+          <group>
+            <text term="accessed" text-case="capitalize-first" suffix=": "/>
+            <date variable="accessed">
+              <date-part name="day" suffix=" "/>
+              <date-part name="month" form="short" suffix=" "/>
+              <date-part name="year"/>
+            </date>
+          </group>
+        </group>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="page">
+    <group>
+      <label variable="page" form="short"/>
+      <text variable="page"/>
+    </group>
+  </macro>
+
+  <macro name="issue-volume">
+    <group delimiter=", ">
+      <group>
+        <text term="volume" form="short" suffix=" "/>
+        <text variable="volume"/>
+      </group>
+      <group>
+        <text term="issue" form="short" suffix=" "/>
+        <text variable="issue"/>
+      </group>
+    </group>
+  </macro>
+
+  <!-- ── Citação no texto ─────────────────────────────────── -->
+
+  <citation et-al-min="4" et-al-use-first="1"
+            disambiguate-add-year-suffix="true"
+            disambiguate-add-names="true"
+            disambiguate-add-givenname="true"
+            collapse="year">
+    <sort>
+      <key macro="author-short"/>
+      <key macro="year-date"/>
+    </sort>
+    <layout prefix="(" suffix=")" delimiter="; ">
+      <group delimiter=", ">
+        <text macro="author-short"/>
+        <text macro="year-date"/>
+        <group>
+          <label variable="locator" form="short"/>
+          <text variable="locator"/>
+        </group>
+      </group>
+    </layout>
+  </citation>
+
+  <!-- ── Lista de referências ─────────────────────────────── -->
+
+  <bibliography hanging-indent="false" et-al-min="4" et-al-use-first="1"
+                entry-spacing="1" line-spacing="1">
+    <sort>
+      <key macro="author"/>
+      <key macro="year-date"/>
+      <key variable="title"/>
+    </sort>
+    <layout suffix=".">
+
+      <!-- LIVRO -->
+      <choose>
+        <if type="book">
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text macro="title"/>
+            <text macro="translator"/>
+            <text macro="edition"/>
+            <text macro="publisher"/>
+            <text macro="year-date"/>
+          </group>
+          <text macro="access" prefix=". "/>
+        </if>
+
+        <!-- CAPÍTULO -->
+        <else-if type="chapter">
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text variable="title"/>
+            <group>
+              <text value="In: "/>
+              <text macro="editor" suffix=". "/>
+              <text macro="container-title"/>
+            </group>
+            <text macro="edition"/>
+            <text macro="publisher"/>
+            <text macro="year-date"/>
+            <text macro="page"/>
+          </group>
+          <text macro="access" prefix=". "/>
+        </else-if>
+
+        <!-- ARTIGO DE PERIÓDICO -->
+        <else-if type="article-journal article-magazine article-newspaper" match="any">
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text variable="title"/>
+            <text macro="container-title"/>
+            <group delimiter=", ">
+              <text macro="issue-volume"/>
+              <text macro="page"/>
+              <text macro="year-date"/>
+            </group>
+          </group>
+          <text macro="access" prefix=". "/>
+        </else-if>
+
+        <!-- CONFERÊNCIA -->
+        <else-if type="paper-conference">
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text variable="title"/>
+            <group>
+              <text value="In: "/>
+              <text variable="event" text-case="uppercase" suffix=", "/>
+              <text variable="issue"/>
+              <text macro="year-date" prefix=", "/>
+              <text variable="event-place" prefix=", "/>
+            </group>
+            <group>
+              <text value="Anais..."/>
+              <text macro="publisher" prefix=" "/>
+              <text macro="year-date" prefix=", "/>
+            </group>
+            <text macro="page"/>
+          </group>
+          <text macro="access" prefix=". "/>
+        </else-if>
+
+        <!-- TESE / DISSERTAÇÃO -->
+        <else-if type="thesis">
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text macro="title"/>
+            <text macro="year-date"/>
+            <group delimiter=" ">
+              <text variable="number-of-pages" suffix=" f."/>
+              <text variable="genre" suffix=" – "/>
+              <text variable="publisher"/>
+              <text variable="publisher-place"/>
+            </group>
+            <text macro="year-date"/>
+          </group>
+          <text macro="access" prefix=". "/>
+        </else-if>
+
+        <!-- MANUAL / SOFTWARE (report, manual) -->
+        <else-if type="report">
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text macro="title"/>
+            <text variable="number" prefix="n. "/>
+            <text macro="publisher"/>
+            <text macro="year-date"/>
+            <text macro="page"/>
+          </group>
+          <text macro="access" prefix=". "/>
+        </else-if>
+
+        <!-- WEBPAGE / OUTROS -->
+        <else>
+          <group delimiter=". ">
+            <text macro="author"/>
+            <text macro="title"/>
+            <text macro="publisher"/>
+            <text macro="year-date"/>
+            <text macro="page"/>
+          </group>
+          <text macro="access" prefix=". "/>
+        </else>
+      </choose>
+
+    </layout>
+  </bibliography>
+
+</style>

@@ -1,0 +1,8 @@
+"0","cat('<div style=""font-weight:800;font-size:0.65rem;color:#000000;letter-spacing:0.05em;margin:0;padding:0;line-height:1.1;position:relative;top:-3px;"">', nome_estudante, '</div>')"
+"1","<div style=""font-weight:800;font-size:0.65rem;color:#000000;letter-spacing:0.05em;margin:0;padding:0;line-height:1.1;position:relative;top:-3px;"">"
+"1"," "
+"1","ELIZEU SILVA DE MEDEIROS"
+"1"," "
+"1","</div>"
+"0","cat('<div style=""font-size:0.5rem;font-weight:600;color:#334155;letter-spacing:0.05em;text-transform:uppercase;margin:0;padding:0;line-height:1.1;"">GRADUAÇÃO EM ESTATÍSTICA</div>')"
+"1","<div style=""font-size:0.5rem;font-weight:600;color:#334155;letter-spacing:0.05em;text-transform:uppercase;margin:0;padding:0;line-height:1.1;"">GRADUAÇÃO EM ESTATÍSTICA</div>"

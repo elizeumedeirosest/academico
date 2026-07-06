@@ -1,0 +1,726 @@
+/*-- scss:defaults --*/
+
+$uepb-navy:    #0c2340;
+$uepb-blue:    #0e4d8a;
+$uepb-mid:     #1a6fb5;
+$uepb-light:   #3b9de0;
+$uepb-bg:      #ffffff;
+$uepb-surface: #f7f9fc;
+$uepb-border:  #dde3ea;
+$uepb-text:    #1c2b3a;
+$uepb-muted:   #607590;
+
+$font-family-sans-serif: "Inter", system-ui, sans-serif;
+$font-family-monospace:  "Fira Code", "Courier New", monospace;
+
+$body-bg:              $uepb-bg;
+$body-color:           $uepb-text;
+$headings-color:       $uepb-navy;
+$headings-font-weight: 700;
+$link-color:           $uepb-mid;
+$link-hover-color:     $uepb-navy;
+$font-size-root:       16px;
+$line-height-base:     1.85;
+
+$toc-color:           $uepb-navy;
+$toc-active-border:   $uepb-mid;
+$toc-inactive-border: $uepb-border;
+
+$code-bg:    #ddeeff;
+$code-color: $uepb-blue;
+
+$callout-color-note:      $uepb-mid;
+$callout-color-tip:       #0d7a55;
+$callout-color-warning:   #c06400;
+$callout-color-important: $uepb-navy;
+$callout-color-caution:   #c0392b;
+
+/*-- scss:rules --*/
+
+/* ═══════════════════════════════════════════════════════
+   BASE
+   ═══════════════════════════════════════════════════════ */
+body {
+  font-family: "Lora", Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.85;
+  color: $uepb-text;
+  background: $uepb-bg;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Largura do texto via grid nativo do Quarto — permite column:page escapar */
+#quarto-document-content { max-width: none; }
+.quarto-container { max-width: 1400px !important; }
+
+/* Elementos de texto limitados a 820px (replicando o antigo max-width do container) */
+#quarto-document-content > section > h1,
+#quarto-document-content > section > h2,
+#quarto-document-content > section > h3,
+#quarto-document-content > section > h4,
+#quarto-document-content > section > ul,
+#quarto-document-content > section > ol,
+#quarto-document-content > section > blockquote,
+#quarto-document-content > section > .callout,
+#quarto-document-content > section > details,
+#quarto-document-content > section > .tabset,
+#quarto-document-content > section > table,
+#quarto-document-content > section > div:not(.cell.column-page):not(.column-page) {
+  max-width: 820px;
+}
+
+/* Parágrafos: justificado, padrão ABNT (com recuo e espaçamento) */
+#quarto-document-content p {
+  text-align: justify;
+  hyphens: auto;
+  text-indent: 1.0cm;
+  margin-bottom: 1.1rem;
+  margin-top: 0;
+  max-width: 820px;
+}
+
+/* Esconde abstract */
+.abstract, #abstract-title { display: none !important; }
+
+/* ═══════════════════════════════════════════════════════
+   CABEÇALHO — TUDO CENTRALIZADO
+   ═══════════════════════════════════════════════════════ */
+#title-block-header {
+  padding: 0;
+  margin-bottom: 0;
+  background: none;
+  border: none;
+  &::before, &::after { display: none; }
+
+  /* Barra institucional centrada */
+  .uepb-topbar {
+    background: #ffffff;
+    padding: 1.4rem 2.5rem 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;   /* ← centraliza */
+    gap: 0;
+    border-bottom: 1px solid $uepb-border;
+
+    img.uepb-logo {
+      height: 52px;
+      width: auto;
+      flex-shrink: 0;
+    }
+
+    .uepb-divider {
+      width: 1px;
+      height: 40px;
+      background: #bbbbbb;
+      flex-shrink: 0;
+      margin: 0 1rem;
+    }
+
+    .uepb-inst-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      line-height: 1.25;
+
+      .uepb-sigla {
+        font-family: "Inter", sans-serif;
+        font-size: 1.3rem;
+        font-weight: 800;
+        color: $uepb-navy;
+        letter-spacing: -0.01em;
+      }
+
+      .uepb-inst-name {
+        font-family: "Inter", sans-serif;
+        font-size: 0.68rem;
+        font-weight: 400;
+        color: $uepb-muted;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        margin-top: 0.1rem;
+      }
+    }
+  }
+
+  /* Bloco de título centrado, fundo branco limpo */
+  .uepb-banner {
+    background: $uepb-bg;
+    padding: 2.5rem 2.5rem 2rem;
+    text-align: center;          /* ← centraliza todo o bloco */
+    border-left: none;
+    margin: 0;
+    border-radius: 0;
+    &::before, &::after { display: none; }
+
+    .banner-tipo {
+      display: inline-block;
+      font-family: "Inter", sans-serif;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: $uepb-muted;
+      border: 1px solid $uepb-border;
+      padding: 0.2em 0.9em;
+      border-radius: 2rem;
+      margin-bottom: 1rem;
+    }
+
+    h1.title {
+      font-family: "Inter", sans-serif;
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      font-weight: 800;
+      color: $uepb-navy;
+      line-height: 1.2;
+      margin: 0 auto 0.6rem;
+      max-width: 720px;
+      border: none;
+      padding: 0;
+    }
+
+    p.subtitle {
+      font-family: "Lora", Georgia, serif;
+      font-size: 1rem;
+      font-style: italic;
+      color: $uepb-muted;
+      margin: 0 auto 1.8rem;
+      max-width: 600px;
+      text-align: center !important;
+      text-indent: 0 !important;
+    }
+
+    /* Grid de metadados centrado */
+    .banner-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;   /* ← centraliza os items */
+      gap: 0.5rem 3rem;
+      padding-top: 1.3rem;
+      border-top: 1px solid $uepb-border;
+      max-width: 680px;
+      margin: 0 auto;
+
+      .meta-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;     /* ← centraliza label+valor */
+
+        .meta-label {
+          font-family: "Inter", sans-serif;
+          font-size: 0.6rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.13em;
+          color: $uepb-mid;
+          margin-bottom: 0.15rem;
+        }
+
+        .meta-value {
+          font-family: "Inter", sans-serif;
+          font-size: 0.9rem;
+          font-weight: 500;
+          color: $uepb-navy;
+          text-align: center;
+        }
+      }
+    }
+
+    .quarto-title-meta { display: none; }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   MENU SANDUÍCHE
+   ═══════════════════════════════════════════════════════ */
+#toc-toggle {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1100;
+  width: 38px;
+  height: 38px;
+  background: $uepb-navy;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  transition: background 0.2s;
+
+  &:hover { background: $uepb-mid; }
+
+  span {
+    display: block;
+    width: 18px;
+    height: 2px;
+    background: #ffffff;
+    border-radius: 2px;
+    transition: transform 0.25s, opacity 0.25s;
+  }
+
+  &.open span:nth-child(1) { transform: translateY(7px)  rotate(45deg); }
+  &.open span:nth-child(2) { opacity: 0; }
+  &.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+}
+
+#TOC {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  height: 100vh !important;
+  width: 268px;
+  background: #ffffff !important;
+  border-right: 1px solid $uepb-border;
+  box-shadow: 4px 0 24px rgba(0,0,0,0.13);
+  z-index: 99999 !important;
+  overflow-y: auto;
+  padding: 4rem 1.2rem 2rem;
+  transform: translateX(-110%) !important;
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  font-family: "Inter", sans-serif;
+  font-size: 0.82rem;
+
+  &.open { transform: translateX(0) !important; }
+
+  .toc-title {
+    font-size: 0.63rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: $uepb-muted;
+    margin-bottom: 0.8rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid $uepb-border;
+  }
+
+  a {
+    color: $uepb-text;
+    text-decoration: none;
+    display: block;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+    line-height: 1.5;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover  { background: $uepb-surface; color: $uepb-mid; }
+    &.active { background: #e8f1fb; color: $uepb-mid; font-weight: 600; }
+  }
+
+  ul       { list-style: none; padding: 0; margin: 0; }
+  li       { margin-bottom: 0.05rem; }
+  ul ul    { padding-left: 0.9em; margin-top: 0.1rem; }
+  ul ul ul { padding-left: 1.6em; }
+
+  .toc-section-number { color: $uepb-muted; margin-right: 0.3em; font-size: 0.78rem; }
+}
+
+#toc-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  background: rgba(0,0,0,0.3);
+  &.open { display: block; }
+}
+
+/* ═══════════════════════════════════════════════════════
+   TIPOGRAFIA
+   ═══════════════════════════════════════════════════════ */
+h1, h2, h3, h4 {
+  font-family: "Inter", sans-serif;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin-top: 0;
+}
+
+h1 {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: $uepb-navy;
+  border-bottom: 2px solid $uepb-border;
+  padding-bottom: 0.4rem;
+  margin-top: 2.8rem;
+  margin-bottom: 1.1rem;
+  .header-section-number { color: $uepb-mid; margin-right: 0.4em; }
+}
+
+#quarto-document-content > section:first-child > h1 { margin-top: 1rem; }
+
+h2 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: $uepb-blue;
+  position: relative;
+  padding-left: 0.85rem;
+  margin-top: 2rem;
+  margin-bottom: 0.8rem;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0.15em; bottom: 0.15em;
+    width: 3px;
+    background: $uepb-light;
+    border-radius: 2px;
+  }
+  .header-section-number { color: $uepb-muted; margin-right: 0.35em; }
+}
+
+h3 {
+  font-size: 0.97rem;
+  font-weight: 700;
+  color: $uepb-text;
+  margin-top: 1.6rem;
+  margin-bottom: 0.5rem;
+}
+
+h4 {
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: $uepb-muted;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin-top: 1.3rem;
+  margin-bottom: 0.4rem;
+}
+
+/* ═══════════════════════════════════════════════════════
+   BLOCOS DE CÓDIGO — azul pastel, Fira Code, sem bordas brancas
+   ═══════════════════════════════════════════════════════ */
+
+/* Wrapper do bloco dobrável — remove bordas/fundo extra */
+.sourceCode,
+div.sourceCode,
+.cell-code { background: transparent !important; border: none !important; padding: 0 !important; }
+
+pre.sourceCode {
+  background: #e8f2fc !important;
+  border: 1px solid #b8d5f0 !important;
+  border-radius: 6px !important;
+  padding: 0 !important;
+  margin: 1.4rem 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  /* sem margem interna extra de wrappers pai */
+  position: relative;
+}
+
+pre.sourceCode code {
+  background: transparent !important;
+  color: #0c2340 !important;
+  font-family: "Fira Code", "Courier New", monospace !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  line-height: 1.7 !important;
+  padding: 1rem 1.3rem !important;
+  display: block !important;
+}
+
+/* Remove botão copiar completamente */
+.code-copy-button,
+button.code-copy-button { display: none !important; }
+
+/* Ícones dos metadados da capa */
+.meta-icon {
+  display: flex;
+  justify-content: center;
+  color: $uepb-text;       /* preto */
+  margin-bottom: 0.3rem;
+  svg { display: block; stroke: #1c2b3a; }
+}
+
+/* Syntax highlight sobre fundo pastel */
+pre.sourceCode span.co { color: #7a95b0 !important; font-weight: 400 !important; font-style: italic; }
+pre.sourceCode span.kw { color: #0e4d8a !important; font-weight: 800 !important; }
+pre.sourceCode span.dt { color: #1a6fb5 !important; font-weight: 700 !important; }
+pre.sourceCode span.st { color: #1f7a4d !important; font-weight: 600 !important; }
+pre.sourceCode span.fn { color: #6f42c1 !important; font-weight: 700 !important; }
+pre.sourceCode span.dv { color: #c06400 !important; font-weight: 700 !important; }
+pre.sourceCode span.op { color: #0e4d8a !important; font-weight: 600 !important; }
+pre.sourceCode span.sc { color: #c0392b !important; font-weight: 700 !important; }
+
+/* Barra de linguagem */
+.code-header {
+  display: flex;
+  align-items: center;
+  padding: 0.35rem 1rem;
+  background: #c8def4;
+  border-bottom: 1px solid #b8d5f0;
+  font-family: "Inter", sans-serif;
+
+  .code-lang {
+    font-size: 0.63rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: $uepb-navy;
+    background: rgba($uepb-mid, 0.18);
+    padding: 1px 7px;
+    border-radius: 3px;
+  }
+
+  .code-dots {
+    margin-left: auto;
+    display: flex;
+    gap: 5px;
+    span {
+      width: 8px; height: 8px; border-radius: 50%;
+      &:nth-child(1) { background: #ff5f57; }
+      &:nth-child(2) { background: #febc2e; }
+      &:nth-child(3) { background: #28c840; }
+    }
+  }
+}
+
+/* Botão "ver código" — texto simples, sem ícone */
+details > summary {
+  font-family: "Inter", sans-serif !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: $uepb-mid !important;
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
+
+  &::before, &::after,
+  .bi, i { display: none !important; }
+}
+details > summary::-webkit-details-marker { display: none; }
+
+/* Código inline */
+code:not(pre code) {
+  font-family: "Fira Code", monospace;
+  font-size: 0.84em;
+  background: #ddeeff;
+  color: $uepb-blue;
+  padding: 0.08em 0.38em;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════
+   TABELAS
+   ═══════════════════════════════════════════════════════ */
+.table, table {
+  font-family: "Inter", sans-serif;
+  font-size: 0.95rem;
+  border-collapse: collapse;
+  margin: 1.8rem auto 3.0rem auto; /* Aumentado o espaço após a tabela para alinhar com o documento */
+
+  caption {
+    font-size: 0.88rem;
+    color: $uepb-muted;
+    caption-side: top;
+    text-align: center;
+    margin-bottom: 0.4rem;
+    font-style: italic;
+  }
+
+  thead th {
+    background: $uepb-navy;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.6rem 1rem;
+    border: none;
+    text-align: center;
+  }
+
+  tbody td {
+    padding: 0.55rem 1rem;
+    border-top: 1px solid $uepb-border;
+    color: $uepb-text;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  tbody tr:nth-child(even) { background: $uepb-surface; }
+  tbody tr:hover           { background: #eaf3fb; }
+
+  /* kableExtra footnote fix.
+     A nota vinha em uma única célula seguida de células vazias, o que a deixava
+     visualmente presa ao canto/à primeira coluna. O JavaScript do cabeçalho
+     normaliza o colspan; este CSS garante centralização e largura correta. */
+  tfoot {
+    display: table-footer-group;
+    width: 100%;
+  }
+  tfoot tr {
+    width: 100%;
+  }
+  tfoot tr td {
+    font-size: 0.86rem;
+    color: $uepb-muted;
+    padding: 0.65rem 1.5rem 0.55rem !important;
+    border-top: 2px solid $uepb-border;
+    font-style: italic;
+    text-align: center !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  tfoot tr td:empty {
+    display: none;
+  }
+  tfoot tr td[colspan] {
+    width: 100%;
+  }
+}
+
+/* Wrapper de tabelas para centralizar sem limitar o footnote */
+div.kable_wrapper, .knit-table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+/* Footnote/legenda de tabelas kableExtra — centralizada e não presa na largura */
+table.table + p,
+.footnote-general,
+span.footnote-general,
+p.footnote-general {
+  max-width: 72ch;
+  margin: 0.3rem auto 0 auto;
+  font-size: 0.86rem;
+  color: $uepb-muted;
+  font-style: italic;
+  text-align: center !important;
+  display: block;
+  width: min(100%, 72ch);
+}
+
+.quarto-float-caption {
+  font-family: "Inter", sans-serif;
+  font-size: 0.79rem;
+  color: $uepb-muted;
+  font-style: italic;
+  text-align: center;
+  margin-top: 0.35rem;
+}
+
+/* ═══════════════════════════════════════════════════════
+   FIGURAS / CALLOUTS / BLOCKQUOTE
+   ═══════════════════════════════════════════════════════ */
+figure { margin: 2rem 0; text-align: center; }
+
+figcaption, .figure-caption {
+  font-family: "Inter", sans-serif;
+  font-size: 0.79rem;
+  color: $uepb-muted;
+  font-style: italic;
+  text-align: center;
+  margin-top: 0.35rem;
+}
+
+.callout {
+  border-radius: 6px;
+  margin: 1.5rem 0;
+  font-family: inherit; /* Herda a mesma fonte do texto normal */
+  font-size: inherit;   /* Herda o mesmo tamanho (não fica menor) */
+
+  .callout-title-container {
+    font-family: "Inter", sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  p {
+    text-indent: 0 !important; /* Remove o recuo ABNT para os textos internos */
+  }
+}
+
+blockquote {
+  border-left: 3px solid $uepb-light;
+  background: $uepb-surface;
+  margin: 1.5rem 0 1.5rem 2rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0 4px 4px 0;
+  font-size: 0.97rem;
+  color: $uepb-muted;
+  font-style: italic;
+  p { margin: 0; text-align: left; text-indent: 0; }
+}
+
+/* ═══════════════════════════════════════════════════════
+   MISC
+   ═══════════════════════════════════════════════════════ */
+hr { border: none; border-top: 1px solid $uepb-border; margin: 2.5rem 0; }
+
+ul, ol { padding-left: 1.8rem; margin-bottom: 1rem; }
+li     { line-height: 1.75; margin-bottom: 0.3rem; text-align: justify; }
+li p   { text-indent: 0 !important; margin-bottom: 0.5rem !important; text-align: justify; } /* Remove recuo e justifica texto de listas */
+
+.column-margin, .aside {
+  font-family: "Inter", sans-serif;
+  font-size: 0.78rem;
+  color: $uepb-muted;
+  border-left: 2px solid $uepb-border;
+  padding-left: 0.6rem;
+  line-height: 1.5;
+}
+
+#quarto-footer {
+  font-family: "Inter", sans-serif;
+  font-size: 0.77rem;
+  color: $uepb-muted;
+  border-top: 1px solid $uepb-border;
+  padding: 1rem 0;
+}
+
+/* ═══════════════════════════════════════════════════════
+   CONFIGURAÇÕES PARA GRÁFICOS GGPLOT2
+   Integração com meu_tema() — tamanho de fonte e layout
+   ═══════════════════════════════════════════════════════ */
+
+/* Parágrafos dentro de column:page não devem ter limite de largura */
+.cell.column-page p,
+.column-page p { max-width: none !important; }
+
+/* Garantir que os gráficos respeitem o tamanho de fonte do tema */
+.quarto-document-content figure img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Figuras com captions — alinhamento e espaçamento */
+figure {
+  text-align: center;
+  margin: 2rem auto;
+}
+
+figcaption, .figure-caption {
+  font-family: "Inter", sans-serif;
+  font-size: 0.79rem;
+  color: $uepb-muted;
+  font-style: italic;
+  text-align: center;
+  margin-top: 0.35rem;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVIDADE
+   ═══════════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  #title-block-header .uepb-topbar { padding: 1rem 1.2rem; }
+  #title-block-header .uepb-banner { padding: 1.8rem 1.2rem 1.5rem; }
+  #title-block-header .uepb-banner h1.title { font-size: 1.5rem; }
+}
+
+@media (max-width: 600px) {
+  #title-block-header .uepb-banner h1.title { font-size: 1.25rem; }
+  #quarto-document-content p { text-align: left; text-indent: 0; }
+}
+

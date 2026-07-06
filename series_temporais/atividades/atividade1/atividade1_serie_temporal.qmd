@@ -1,0 +1,500 @@
+---
+title: ""
+format:
+  pdf:
+    documentclass: article
+    papersize: a4
+    fontsize: 12pt
+    linestretch: 1.5
+    number-sections: false
+    toc: false
+    geometry:
+      - top=3cm
+      - bottom=2.5cm
+      - left=3cm
+      - right=2cm
+    mainfont: "Latin Modern Sans"
+    mathfont: "STIX Two Math"
+    include-in-header:
+      text: |
+        \usepackage{fontspec}
+        \usepackage{fancyhdr}
+        \usepackage{ragged2e}
+        \usepackage{amsmath}
+        \usepackage{amssymb}
+        \usepackage{polyglossia}
+        \setmainlanguage{portuguese}
+        \usepackage{caption}
+        \usepackage{xcolor}
+        \usepackage{titlesec}
+        \usepackage{float}
+        \usepackage{graphicx}
+        \usepackage{booktabs}
+        \usepackage{array}
+        \usepackage{makecell}
+        \usepackage{indentfirst}
+
+        % ===== CORES (AJUSTADAS - ESTILO UEPB) =====
+        \definecolor{myred}{HTML}{D6001C}
+        \definecolor{lightred}{HTML}{FF4000}
+
+        % ===== TIPOGRAFIA =====
+        \renewcommand{\familydefault}{\sfdefault}
+        \newfontfamily\headingfont{Latin Modern Sans}
+
+        % ===== TÍTULOS =====
+        \titleformat{\section}
+          {\headingfont\Large\bfseries\color{myred}}{}{0em}{}
+
+        \titleformat{\subsection}
+          {\headingfont\normalsize\bfseries\color{myred}}{}{0em}{}
+
+        \titlespacing{\section}{0pt}{\baselineskip}{\baselineskip}
+        \titlespacing{\subsection}{0pt}{\baselineskip}{\baselineskip}
+
+        % ===== CABEÇALHO =====
+        \pagestyle{fancy}
+        \fancyhf{}
+        \fancyhead[R]{\headingfont\color{myred}\small\thepage}
+        \fancyhead[L]{\headingfont\color{myred}\small\leftmark}
+
+        \renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+
+        \renewcommand{\headrulewidth}{0.5pt}
+        \renewcommand{\headrule}{
+          \hbox to\headwidth{\color{myred}\leaders\hrule height \headrulewidth\hfill}
+        }
+
+        \fancypagestyle{plain}{
+          \fancyhf{}
+          \renewcommand{\headrulewidth}{0pt}
+        }
+
+        % ===== TEXTO =====
+        \justifying
+        \setlength{\parindent}{0.8cm}
+
+        % ===== LEGENDAS =====
+        \addto\captionsportuguese{
+          \renewcommand{\tablename}{Tabela}
+          \renewcommand{\figurename}{Figura}
+        }
+
+        \captionsetup{
+          font={sf,small},
+          labelfont={sf,bf,color=lightred},
+          textfont={sf},
+          labelsep=colon,
+          justification=centering
+        }
+
+        % ===== TABELAS =====
+        \newcolumntype{L}[1]{>{\bfseries}p{#1}}
+        \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+engine: knitr
+---
+
+```{r setup, include=FALSE}
+# Library's
+use("readxl", "dplyr", "ggplot2", "lubridate", "tsibble", "purrr", "zoo")
+
+# Diretório do Dataset
+pasta <- "~/Faculdade/Series Temporais/dataset/energia"
+
+# Leitura e empilhamento de todos os anos (2000-2025)
+arquivos <- list.files(pasta, pattern = "\\.xlsx$", full.names = TRUE)
+
+df_energia <- map_dfr(arquivos, read_excel)
+```
+
+<!-- ========== CAPA ABNT ========== -->
+
+\begin{titlepage}
+\thispagestyle{empty}
+
+\begin{center}
+
+\begin{figure}
+    \centering
+    \includegraphics[height=!, width=2cm]{uepb.png}
+\end{figure}
+
+\textbf{UNIVERSIDADE ESTADUAL DA PARAÍBA - UEPB\\
+CENTRO DE CIÊNCIAS E TECNOLOGIA - CCT\\
+DEPARTAMENTO DE ESTATÍSTICA - DE\\
+CURSO DE ESTATÍSTICA\\
+DISCIPLINA: SÉRIES TEMPORAIS\\
+PROFESSOR: PEDRO MONTEIRO DE ALMEIDA JR.}
+
+\vspace{2.8cm}
+
+\textbf{Elizeu Silva de Medeiros}
+
+\vspace{3.1cm}
+
+\textbf{ Relatório\\
+Análise da Série Temporal: Carga de Energia Elétrica}
+
+\vfill
+
+\textbf{Campina Grande - PB\\
+2026}
+
+\end{center}
+
+\end{titlepage}
+
+<!-- ========== SEGUNDA PÁGINA ========== -->
+
+\thispagestyle{plain}
+\vspace*{0.4cm}
+\begin{flushright}
+{\headingfont\fontsize{40}{42}\bfseries\color{myred} Séries Temporais}
+\end{flushright}
+\vspace{-0.3cm}
+
+\noindent
+
+\textcolor{myred}{\rule{\textwidth}{1pt}}
+\vspace{0.9cm}
+\begin{flushleft}
+{\headingfont\fontsize{24}{28}\bfseries\color{myred} Análise Preliminar da série: 
+
+Carga de Energia Elétrica (2000-2025)}
+\end{flushleft}
+
+\vspace{0.6cm}
+
+# Sobre o banco de dados
+
+Os dados utilizados nesta análise foram obtidos por meio da API pública do \textcolor{lightred}{\textbf{Operador Nacional do Sistema Elétrico (ONS),}} entidade responsável pela coordenação e controle da geração e transmissão de energia elétrica no Brasil.
+
+O conjunto de dados contém registros da carga horária de energia elétrica no período de 2000 a 2025, totalizando 26 anos de observações. Cada registro corresponde ao valor médio da carga, medido em megawatts (MW), em intervalos horários, sendo a carga de energia elétrica entendida como a quantidade de energia demandada e consumida pelo sistema elétrico em um determinado momento.
+
+As principais variáveis do dataset incluem o subsistema elétrico, a data e hora da medição e o valor da carga de energia. A partir dessas informações, foi possível analisar o comportamento do consumo de energia ao longo do tempo, bem como identificar padrões de \textcolor{lightred}{\textbf{tendência, sazonalidade e possíveis variações atípicas na série.}}
+
+\newpage
+
+# Pré-processamento dos dados
+
+Os 26 arquivos foram importados e consolidados em um único data frame. A seguir, apresentam-se as primeiras linhas do conjunto de dados bruto:
+
+```{r df_bruto, echo=FALSE, message=FALSE, warning=FALSE}
+knitr::kable(
+  head(df_energia),
+  caption = "Prévia - Dataset bruto.",
+  booktabs = TRUE,
+  align = c("l", "c", "c", "r")
+)
+```
+
+O pré-processamento dos dados foi conduzido por meio das seguintes etapas:
+
+1.  Remoção da coluna `id_subsistema`, por ser redundante em relação à coluna `subsistema`;
+
+2.  Renomeação das colunas para os nomes padronizados: `subsistema`, `data_hora` e `carga`;
+
+3.  Conversão da coluna `subsistema` de character para factor;
+
+4.  Filtragem do subsistema Sudeste, foco desta análise;
+
+5.  Tratamento de valores ausentes por meio de interpolação linear \textcolor{lightred}{\textbf{(Imputação)}}, na qual os valores faltantes foram estimados com base na interpolação entre as observações anteriores e posteriores na série.
+
+6.  Agregação da série em escala mensal, calculando a média da carga por mês.
+
+
+\newpage
+
+O conjunto de dados resultante após o pré-processamento é apresentado a seguir:
+
+```{r df_tratado, echo=FALSE, message=FALSE, warning=FALSE}
+# Tratamento dos dados
+df_energia <- df_energia |>
+  rename(
+    subsistema = nom_subsistema,
+    data_hora  = din_instante,
+    carga      = val_cargaenergiahomwmed
+  ) |>
+  mutate(subsistema = as.factor(subsistema)) |>
+  select(-id_subsistema)
+
+# Filtragem do subsistema Sudeste
+serie_sudeste <- df_energia |>
+  filter(subsistema == "SUDESTE")
+
+serie_mensal <- serie_sudeste |>
+  mutate(
+    ano = year(data_hora),
+    mes = month(data_hora),
+    ym  = yearmonth(data_hora)
+  ) |>
+  group_by(ym, ano, mes) |>
+  summarise(carga = mean(carga), .groups = "drop") |>
+  arrange(ym) |>
+  as_tsibble(index = ym)
+
+# INTERPOLAÇÃO
+serie_mensal <- serie_mensal |>
+  mutate(carga = zoo::na.approx(carga, na.rm = FALSE))
+
+# Tabela
+tabela_preview <- serie_mensal |>
+  as.data.frame() |>
+  mutate(
+    mes = month(ym, label = TRUE, abbr = TRUE)
+  ) |>
+  select(mes, ano, carga)
+
+knitr::kable(
+  head(tabela_preview),
+  caption = "Prévia - Dataset tratado.",
+  booktabs = TRUE,
+  align = c("c", "c", "c")
+)
+```
+
+# Análise Preliminar da série
+
+## Série completa - 2000 a 2025
+
+A Figura 1 apresenta a série temporal completa na escala mensal, cobrindo os 26 anos de dados:
+
+```{r serie_completa, echo=FALSE, message=FALSE, warning=FALSE}
+#| fig-cap: "Série temporal do subsistema Sudeste, escala mensal, 2000-2025."
+#| fig-width: 7
+#| fig-height: 3.5
+
+g1 <- ggplot(serie_mensal, aes(x = ym, y = carga)) +
+  geom_line(color = "firebrick1", linewidth = 0.7) +
+  scale_x_yearmonth(
+    breaks = yearmonth(paste(seq(2000, 2025, by = 5), "Jan")),
+    labels = scales::label_date("%Y")
+  ) +
+  labs(
+    x = "Ano",
+    y = "Carga de Energia (MW médio)"
+  ) +
+  theme(
+    legend.position = "bottom"
+  ) +
+  meu_tema(fonte = "LM Sans")
+
+g1
+```
+
+\newpage
+
+A série revela uma tendência de crescimento do consumo entre 2000 e meados de 2014, podendo estar relacionado ao período de expansão econômica no Brasil.
+
+A partir de 2015, inicia-se uma reversão gradual, associada à crise econômica e, posteriormente, à pandemia de 2020.
+
+Desde 2021, a série retoma o crescimento. Além da tendência, a série apresenta oscilações regulares ao longo de cada ano, indicando presença de sazonalidade.
+
+## Sazonalidade - Padrão anual por ano
+
+A Figura 2 sobrepõe o perfil mensal de cada ano, permitindo comparar o padrão sazonal ao longo do tempo.
+
+```{r ggseason, echo=FALSE, message=FALSE, warning=FALSE}
+#| fig-cap: "Padrão anual do subsistema Sudeste no período de 2000 a 2025, com eventos de referência destacados em cores. A faixa laranja indica o verão (dezembro a fevereiro) e a faixa azul indica o inverno (junho a agosto)."
+#| fig-width: 7
+#| fig-height: 4
+
+# Eventos relevantes (substitui anos arbitrários)
+anos_destaque <- c(2001, 2014, 2020)
+
+cores_destaque <- c(
+  "2001" = "magenta",  # Crise energética
+  "2014" = "navy",  # Crise hídrica
+  "2020" = "firebrick1"   # COVID-19
+)
+
+season_df <- serie_mensal |>
+  mutate(
+    ano_chr = as.character(ano),
+    cor_ano = if_else(ano %in% anos_destaque, ano_chr, "outros"),
+    mes_ord = factor(
+      mes,
+      levels = 1:12,
+      labels = c("Jan","Fev","Mar","Abr","Mai","Jun",
+                 "Jul","Ago","Set","Out","Nov","Dez")
+    )
+  )
+
+g2 <- ggplot() +
+
+  # faixa de verão (Dez–Fev)
+  annotate(
+    "rect",
+    xmin = 11.5, xmax = 12.5,
+    ymin = -Inf, ymax = Inf,
+    alpha = 0.11,
+    fill = "darkorange"
+  ) +
+  annotate(
+    "rect",
+    xmin = 0.5, xmax = 2.5,
+    ymin = -Inf, ymax = Inf,
+    alpha = 0.11,
+    fill = "darkorange"
+  ) +
+
+  # faixa de inverno (Jun–Ago)
+  annotate(
+    "rect",
+    xmin = 5.5, xmax = 8.5,
+    ymin = -Inf, ymax = Inf,
+    alpha = 0.11,
+    fill = "darkblue"
+  ) +
+
+  # série geral
+  geom_line(
+    data  = filter(season_df, cor_ano == "outros"),
+    aes(x = mes_ord, y = carga, group = ano_chr),
+    color = "gray55",
+    linewidth = 0.4,
+    alpha = 0.8
+  ) +
+
+  # anos/eventos destacados
+  geom_line(
+    data = filter(season_df, cor_ano != "outros"),
+    aes(x = mes_ord, y = carga, group = ano_chr, color = ano_chr),
+    linewidth = 1
+  ) +
+
+  scale_color_manual(
+    values = cores_destaque,
+    name = "Anos em destaque"
+  ) +
+
+  labs(
+    x = "Mês",
+    y = "Carga de Energia (MW médio)"
+  ) +
+
+  meu_tema(fonte = "LM Sans")
+
+g2
+```
+
+\newpage
+
+A partir da Figura 2, é possível observar que a série evidencia um padrão sazonal ao longo do período analisado, com comportamento recorrente entre os meses de cada ano. 
+
+De forma geral, observa-se maior nível de carga nos meses de verão e redução no inverno, indicando a influência de fatores climáticos no consumo de energia elétrica.
+
+Ao longo dos anos, esse padrão sazonal se mantém relativamente estável, sem alterações estruturais significativas na forma da curva mensal. Entretanto, alguns anos se destacam por desvios em relação ao comportamento esperado, como 2001, associado à crise energética, 2014, relacionado à crise hídrica, e 2020, que apresenta uma redução mais acentuada da carga em diversos meses, possivelmente associada aos efeitos da pandemia de COVID-19.
+
+## Subséries mensais
+
+A Figura 3 detalha o comportamento diário dentro de cada mês, obtido a partir da média das observações ao longo de todos os anos da série.
+
+```{r subseries_mes, echo=FALSE, message=FALSE, warning=FALSE}
+#| fig-cap: "Subséries diárias por mês, com média mensal (em vermelho) calculadas sobre todo o período 2000-2025."
+#| fig-width: 7
+#| fig-height: 5
+
+serie_plot <- serie_sudeste |>
+  mutate(
+    data = as.Date(data_hora),
+    mes  = month(data),
+    dia  = day(data)
+  ) |>
+  group_by(mes, dia) |>
+  summarise(
+    carga = mean(carga, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  mutate(
+    mes_nome = factor(
+      mes,
+      levels = 1:12,
+      labels = c("Jan","Fev","Mar","Abr","Mai","Jun",
+                 "Jul","Ago","Set","Out","Nov","Dez")
+    )
+  )
+
+media_mes <- serie_plot |>
+  group_by(mes_nome) |>
+  summarise(
+    media = mean(carga, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+g4 <- ggplot(serie_plot, aes(x = dia, y = carga)) +
+  geom_line(color = "gray60", na.rm = TRUE) +
+  facet_wrap(~ mes_nome, scales = "free_y") +
+  geom_hline(
+    data = media_mes,
+    aes(yintercept = media),
+    color = "red"
+  ) +
+  labs(
+    x = "Dia do mês",
+    y = "Carga (MW médio)"
+  ) +
+  meu_tema(fonte = "LM Sans")
+
+g4
+```
+
+O gráfico evidencia um padrão sazonal bem definido entre os meses do ano. Os meses de verão (janeiro, fevereiro e dezembro) apresentam os maiores níveis médios de consumo, enquanto junho e julho concentram os menores valores.
+
+Observa-se uma regularidade entre os meses ao longo do período analisado, sem alterações estruturais significativas no perfil sazonal da série.
+
+A presença de tendência e sazonalidade indica que \textcolor{lightred}{\textbf{a série não é estacionária,}} sendo necessária a aplicação de transformações, como a \textcolor{lightred}{\textbf{diferenciação,}} a fim de estabilizar a média da série ao longo do tempo.
+
+## Diferenciação da série
+
+Com o objetivo de reduzir o efeito da tendência identificada na série, aplicou-se a diferenciação de segunda ordem. 
+
+O resultado dessa transformação é apresentado na Figura 4.
+
+```{r dif_serie, echo=FALSE, message=FALSE, warning=FALSE}
+#| fig-cap: "Série diferenciada de segunda ordem para o subsistema Sudeste (2000–2025)."
+#| fig-width: 7
+#| fig-height: 3.5
+
+# Diferenciação de segunda ordem
+serie_diff <- serie_mensal |>
+  mutate(diff1 = difference(carga), diff2 = difference(diff1))
+
+g_diff <- ggplot(serie_diff, aes(x = ym, y = diff2)) +
+  geom_line(color = "deeppink1", linewidth = 0.7) +
+  scale_x_yearmonth(
+    breaks = yearmonth(paste(seq(2000, 2025, by = 5), "Jan")),
+    labels = scales::label_date("%Y")
+  ) +
+  labs(
+    x = "Ano",
+    y = "Carga diferenciada (MW)"
+  ) +
+  meu_tema(fonte = "LM Sans")
+
+g_diff
+```
+
+Após a aplicação da diferenciação de segunda ordem, observa-se a remoção da tendência presente na série original, com os valores passando a oscilar em torno de uma média aproximadamente constante.
+
+\newpage
+
+# Desfecho da análise preliminar
+
+A partir da análise preliminar da série, é possível identificar:
+
+\textcolor{lightred}{\textbf{(i) Tendência:}} 
+
+O consumo cresceu de forma contínua entre 2000 e 2014, período de expansão econômica no Brasil. A partir de 2015, inicia-se uma reversão, associada à crise econômica e, posteriormente, aos efeitos da pandemia em 2020. Desde 2021, a série retoma o crescimento e em 2025 atinge os maiores patamares registrados.
+
+\textcolor{lightred}{\textbf{(ii) Sazonalidade:}} 
+
+O padrão sazonal é estável ao longo de todo o período. O consumo é mais alto nos meses quentes e mais baixo no inverno. Esse comportamento se repete com regularidade em todos os anos, o que indica um componente sazonal de período 12 meses.
+
+\textcolor{lightred}{\textbf{(iii) Eventos atípicos:}} 
+
+O mês de março de 2020 apresenta uma das quedas mais abruptas da série. Esse comportamento não se repete em outros meses de março ao longo do período analisado, pelo menos não com a mesma intensidade, além de não seguir o padrão sazonal esperado, podendo estar associado às medidas de isolamento social impostas pela pandemia de COVID-19.
+
+\textcolor{lightred}{\textbf{(iv) Estacionariedade e transformação:}} 
+
+A análise da série indica a presença de tendência e sazonalidade, caracterizando um comportamento não estacionário. A aplicação da diferenciação de segunda ordem mostrou-se eficaz na remoção da tendência, tornando a série aproximadamente centrada em torno de uma média constante. No entanto, ainda podem persistir componentes sazonais, sugerindo a necessidade de transformações adicionais em etapas futuras da análise.

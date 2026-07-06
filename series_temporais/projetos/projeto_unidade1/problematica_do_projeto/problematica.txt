@@ -1,0 +1,84 @@
+Problemática do Projeto
+
+O objetivo do projeto é analisar e modelar duas séries temporais com características distintas, permitindo avaliar o desempenho dos diferentes métodos de previsão (vistos em aula) sob diferentes estruturas de dependência temporal.
+
+Pra isso, foi especificado a seleção duas séries:
+
+Série 1: contendo tendência e sazonalidade.
+Série 2: contendo tendência, mas sem sazonalidade.
+
+
+Etapas:
+
+Etapa 1 – Análise Exploratória
+
+Antes da modelagem, será realizada uma analise previa dos componentes das series, utilizando:
+
+GGTime
+GGSeason
+Decomposição STL
+
+Etapa 2 – Modelagem e Previsão
+
+Após a análise exploratória, serão ajustados os modelos de previsão:
+
+1. Modelos ETS 
+
+Não incluir
+Suavização Exponencial Simples (SES)
+
+Incluir
+Método de Tendência Linear de Holt
+Método de Tendência Amortecida (Damped Trend)
+Método Aditivo de Holt-Winters
+Método Multiplicativo de Holt-Winters
+
+2. Métodos não pertencentes à família ETS
+
+Média Móvel Simples
+
+Posteriormente, os modelos serão comparados por meio de métricas de desempenho, buscando identificar quais métodos apresentam melhores resultados para cada tipo de série temporal.
+
+
+Series:
+
+Série 1
+
+Curva de Carga Horária de Energia do Subsistema Sul/Centro-Oeste do Operador Nacional do Sistema Elétrico (ONS)
+
+A série representa a demanda de energia elétrica observada ao longo do tempo no subsistema Sul/Centro-Oeste do Brasil.
+
+Estrutura dos dados
+
+Os dados estão disponíveis no período de 2000 a 2025, com frequência diária, contendo:
+
+tempo: data da observação;
+valor: carga média de energia observada no instante t.
+
+Observações
+
+Tem necessidade de agregação temporal dos dados para outras frequências? 
+Ex: mensais ou trimestrais.
+
+Série 2
+
+Saldo da Carteira de Crédito Total
+
+fonte Banco Central do Brasil
+
+
+RMSE 
+
+MAE 
+
+MAPE 
+
+sMAPE 
+
+MASE 
+
+Theil's U 
+
+UMBRAE
+
+Entropia

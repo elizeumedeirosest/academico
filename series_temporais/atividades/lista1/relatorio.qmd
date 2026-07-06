@@ -1,0 +1,1055 @@
+---
+tipo-documento: "Lista 01"
+title: "Visualização e Análise de Séries Temporais"
+subtitle: "Séries Temporais"
+author: "Elizeu Silva de Medeiros"
+date: today
+date-format: "DD [de] MMMM [de] YYYY"
+lang: pt-BR
+
+bibliography: referencias.bib
+csl: abnt.csl
+
+filters:
+  - inject-meta.lua
+
+format:
+  html:
+    theme:
+      - cosmo
+      - relatorio.scss
+    include-in-header: cabecalho.html
+    toc: true
+    toc-title: "Sumário"
+    toc-depth: 3
+    toc-location: left
+    toc-expand: true
+    number-sections: true
+    number-depth: 3
+    anchor-sections: true
+    smooth-scroll: true
+    code-fold: true
+    code-summary: "ver código"
+    code-overflow: wrap
+    citations-hover: true
+    footnotes-hover: true
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    html-math-method: mathjax
+    df-print: kable
+    embed-resources: true
+
+execute:
+  echo: false
+  warning: false
+  message: false
+  out.width: "100%"
+
+engine: knitr
+---
+
+```{r setup, include=FALSE}
+
+# Configurações milimétricas para escala real (1:1)
+# O segredo é manter fig.width próximo do tamanho real de exibição (aprox. 6-7 polegadas)
+# e usar um DPI padrão (96 ou 72) para que 12pt pareça 12pt.
+knitr::opts_chunk$set(
+  fig.width  = 7,        # Largura padrão de um gráfico em página A4
+  fig.height = 4.5,      # Altura proporcional
+  fig.dpi    = 96,       # DPI padrão do sistema (evita o efeito de fonte minúscula)
+  fig.retina = 2,        # Garante nitidez em telas de alta resolução sem alterar a escala
+  out.width  = "100%",   # Ocupa a largura total do contêiner no HTML
+  fig.align  = "center",
+  dev        = "png"
+)
+
+# Pacotes
+
+use("tidyverse", "lubridate", "tseries", "forecast", "zoo", "patchwork")
+
+# MetaR
+
+load_meta()
+
+# Funções Auxiliares
+
+meu_tema <- function(fonte = "LM Sans") {
+  ggplot2::theme_classic(base_family = fonte) +
+    ggplot2::theme(
+      text             = ggplot2::element_text(family = fonte, size = 30, face = "plain"),
+      axis.title       = ggplot2::element_text(size = 30, face = "plain"),
+      axis.text        = ggplot2::element_text(size = 26, face = "plain"),
+      axis.line        = ggplot2::element_line(color = "black"),
+      axis.ticks       = ggplot2::element_line(color = "black"),
+      panel.grid       = ggplot2::element_blank(),
+      panel.background = ggplot2::element_rect(fill = "white", color = NA),
+      plot.background  = ggplot2::element_rect(fill = "white", color = NA),
+      legend.position  = "right",
+      legend.title     = ggplot2::element_text(size = 30, face = "plain"),
+      legend.text      = ggplot2::element_text(size = 26, face = "plain"),
+      strip.text       = ggplot2::element_text(size = 30, face = "plain"),
+      plot.title       = ggplot2::element_blank(),
+      plot.subtitle    = ggplot2::element_blank()
+    )
+}
+# plot.margin     = margin(20, 20, 20, 20)
+
+# Diretorio dos Dados 
+
+path_dados <- "C:/Users/Elize/OneDrive/Documentos/Faculdade/Series Temporais/dataset/lista1/datasets_lista1"
+```
+
+---
+
+# Dados Climáticos {#sec-clima}
+
+A série temporal contém dados climáticos diários da cidade de Nova Délhi, Ásia. Os dados cobrem o período de $01/01/2013$ até $01/01/2017$, totalizando $1462$ observações.
+
+::: {.callout-note title="Variáveis Registradas"}
+
+(i) Temperatura Média; 
+
+(ii) Umidade Relativa; 
+
+(iii) Velocidade do Vento; 
+
+(iv) Pressão Atmosférica Média.
+:::
+
+## Visualização das Séries - Diárias {#sec-clima-vis}
+
+```{r carrega-clima}
+clima <- read_csv(file.path(path_dados, "dados_climaticos_treino.csv"),
+  show_col_types = FALSE
+) |>
+  mutate(date = as.Date(date))
+```
+
+::: {.panel-tabset}
+
+### Temperatura
+```{r}
+
+ggplot(clima, aes(x = date, y = meantemp)) +
+  geom_line(color = "royalblue") +
+  labs(x = "Período", y = "Temperatura (°C)") +
+  meu_tema()
+```
+
+A série apresenta oscilações regulares ao longo do ano, evidenciando um ciclo anual associado às estações, como verão e inverno. Esse comportamento reforça os indícios da presença de sazonalidade anual. Além disso, não há tendência de longo prazo evidente no período analisado.
+
+### Umidade
+```{r}
+
+
+ggplot(clima, aes(x = date, y = humidity)) +
+  geom_line(color = "green") +
+  labs(x = "Período", y = "Umidade (%)") +
+  meu_tema()
+```
+
+A série também apresenta sazonalidade anual forte, com picos associados à estação das monções (ventanias). Os valores oscilam bastante entre os meses, o que indica alta variabilidade intra-anual. Sem tendência clara.
+
+### Vento
+```{r}
+
+
+ggplot(clima, aes(x = date, y = wind_speed)) +
+  geom_line(color = "firebrick1") +
+  labs(x = "Período", y = "Vento (km/h)") +
+  meu_tema()
+```
+
+A série apresenta sazonalidade, com velocidades mais altas em determinadas épocas do ano, mas com demasiada variabilidade aleatória. Sem tendência clara.
+
+### Pressão
+```{r}
+
+
+ggplot(clima, aes(x = date, y = meanpressure)) +
+  geom_line(color = "darkblue") +
+  labs(x = "Período", y = "Pressão (hPa)") +
+  meu_tema()
+```
+
+A série apresenta comportamento sazonal explíclito, com pressões mais altas no inverno. Também ocorre algumas observações extremas, podendo ser erros de medição ou eventos meteorológicos atípicos. Não apresentando tendência clara.
+
+:::
+
+## Decomposição STL - Séries Diárias {#sec-clima-decomp}
+
+Abaixo apresenta-se a decomposição da temperatura média em suas componentes de *Tendência*, *Sazonalidade* e *Resíduo.*
+
+::: {.panel-tabset}
+
+```{r}
+
+# FUNÇÃO PARA STL
+
+plot_stl <- function(dados, variavel, titulo) {
+
+  # Série temporal
+  ts_var <- ts(dados[[variavel]], frequency = 365)
+
+  # Decomposição
+  decomp <- stl(ts_var, s.window = "periodic")
+
+  # Data frame
+  decomp_df <- data.frame(
+    tempo        = dados$date,
+    Dados        = as.numeric(ts_var),
+    Tend.    = decomp$time.series[, "trend"],
+    Sazon. = decomp$time.series[, "seasonal"],
+    Res.      = decomp$time.series[, "remainder"]
+  )
+
+  # Formato longo
+  decomp_long <- decomp_df |>
+    pivot_longer(
+      cols = -tempo,
+      names_to = "Componente",
+      values_to = "Valor"
+    )
+
+  # Ordem dos painéis
+  decomp_long$Componente <- factor(
+    decomp_long$Componente,
+    levels = c(
+      "Dados",
+      "Tend.",
+      "Sazon.",
+      "Res."
+    )
+  )
+
+  # Gráfico
+  ggplot(decomp_long, aes(x = tempo, y = Valor)) +
+    geom_line(
+      color = "darkblue") +
+    facet_grid(
+      Componente ~ .,
+      scales = "free_y",
+      switch = "y"
+    ) +
+    labs(
+      x = "Período",
+      y = NULL
+    ) +
+    meu_tema() +
+    theme(
+      # Nome dos painéis na lateral esquerda
+      strip.placement = "outside",
+
+      strip.text.y.left = element_text(
+        angle = 90,
+        face = "bold"
+      ),
+      # Remove caixa do facet
+      strip.background = element_blank(),
+      # Espaçamento entre painéis
+      panel.spacing = unit(0.8, "lines")
+    )
+}
+```
+
+### Temperatura
+
+```{r}
+
+plot_stl(
+  dados = clima,
+  variavel = "meantemp")
+```
+
+### Umidade
+
+```{r}
+
+plot_stl(
+  dados = clima,
+  variavel = "humidity",)
+```
+
+### Vento
+
+```{r}
+
+plot_stl(
+  dados = clima,
+  variavel = "wind_speed")
+```
+
+### Pressão
+
+```{r}
+
+plot_stl(
+  dados = clima,
+  variavel = "meanpressure")
+```
+
+:::
+
+::: {.callout-tip title="Interpretação da Decomposição STL - Diária"}
+
+A decomposição STL da temperatura confirma: sazonalidade anual forte e tendência levemente crescente no final do período.
+
+:::
+
+---
+
+## Visualização das Séries - Mensais {#sec-clima-vis}
+
+Mudando a medida de tempo da série de diária para mensal, tem-se:
+
+```{r clima-mensal}
+
+clima_mensal <- clima |>
+  mutate(
+    ano = year(date),
+    mes = month(date),
+    periodo = as.Date(paste0(ano, "-", mes, "-01"))
+  ) |>
+  group_by(periodo) |>
+  summarise(
+    meantemp     = mean(meantemp,     na.rm = TRUE),
+    humidity     = mean(humidity,     na.rm = TRUE),
+    wind_speed   = mean(wind_speed,   na.rm = TRUE),
+    meanpressure = mean(meanpressure, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+::: {.panel-tabset}
+
+### Temperatura
+
+```{r}
+
+
+ggplot(clima_mensal, aes(x = periodo, y = meantemp)) +
+  geom_line(color = "royalblue") +
+  labs(x = "Mês", y = "Temperatura (°C)") +
+  meu_tema()
+```
+
+A série apresenta oscilações regulares ao longo do ano, evidenciando um ciclo anual associado às estações, como verão e inverno. Esse comportamento reforça os indícios da presença de sazonalidade anual. Além disso, não há tendência de longo prazo evidente no período analisado.
+
+### Umidade
+```{r}
+
+
+ggplot(clima_mensal, aes(x = periodo, y = humidity)) +
+  geom_line(color = "green") +
+  labs(x = "Mês", y = "Umidade (%)") +
+  meu_tema()
+```
+
+A série também apresenta sazonalidade anual forte, com picos associados à estação das monções (ventanias). Os valores oscilam bastante entre os meses, o que indica alta variabilidade intra-anual. Sem tendência clara.
+
+### Vento
+```{r}
+
+
+ggplot(clima_mensal, aes(x = periodo, y = wind_speed)) +
+  geom_line(color = "firebrick1") +
+  labs(x = "Mês", y = "Vento (km/h)") +
+  meu_tema()
+```
+
+A série apresenta sazonalidade, com velocidades mais altas em determinadas épocas do ano, mas com demasiada variabilidade aleatória. Sem tendência clara.
+
+### Pressão
+```{r}
+
+
+ggplot(clima_mensal, aes(x = periodo, y = meanpressure)) +
+  geom_line(color = "darkblue") +
+  labs(x = "Mês", y = "Pressão (hPa)") +
+  meu_tema()
+```
+
+A série apresenta comportamento sazonal explíclito, com pressões mais altas no inverno. Também ocorre algumas observações extremas, podendo ser erros de medição ou eventos meteorológicos atípicos. Não apresentando tendência clara.
+
+:::
+
+## Decomposição STL - Séries Mensais {#sec-clima-decomp}
+
+Abaixo apresenta-se a decomposição da temperatura média em suas componentes de *Tendência*, *Sazonalidade* e *Resíduo.*
+
+::: {.panel-tabset}
+
+```{r}
+
+# FUNÇÃO STL MENSAL
+
+plot_stl_mensal <- function(dados, variavel, titulo) {
+
+  # Série temporal mensal
+  ts_var <- ts(dados[[variavel]], frequency = 12)
+
+  # Decomposição STL
+  decomp <- stl(ts_var, s.window = "periodic")
+
+  # Data frame
+  decomp_df <- data.frame(
+    tempo  = dados$periodo,
+    Dados  = as.numeric(ts_var),
+    Tend.  = decomp$time.series[, "trend"],
+    Sazon. = decomp$time.series[, "seasonal"],
+    Res.   = decomp$time.series[, "remainder"]
+  )
+
+  # Formato longo
+  decomp_long <- decomp_df |>
+    pivot_longer(
+      cols = -tempo,
+      names_to = "Componente",
+      values_to = "Valor"
+    )
+
+  # Ordem dos painéis
+  decomp_long$Componente <- factor(
+    decomp_long$Componente,
+    levels = c(
+      "Dados",
+      "Tend.",
+      "Sazon.",
+      "Res."
+    )
+  )
+
+  # Gráfico
+  ggplot(decomp_long, aes(x = tempo, y = Valor)) +
+
+    geom_line(
+      color = "darkblue") +
+
+    facet_grid(
+      Componente ~ .,
+      scales = "free_y",
+      switch = "y"
+    ) +
+
+    labs(
+      x = "Período",
+      y = NULL
+    ) +
+
+    meu_tema() +
+
+    theme(
+      strip.placement = "outside",
+
+      strip.text.y.left = element_text(
+        angle = 90,
+        face = "bold"
+      ),
+
+      strip.background = element_blank(),
+
+      panel.spacing = unit(0.8, "lines")
+    )
+}
+```
+
+
+### Temperatura
+
+```{r}
+
+plot_stl_mensal(
+  dados = clima_mensal,
+  variavel = "meantemp")
+```
+
+### Umidade
+
+```{r}
+
+plot_stl_mensal(
+  dados = clima_mensal,
+  variavel = "humidity")
+```
+
+### Vento
+
+```{r}
+
+plot_stl_mensal(
+  dados = clima_mensal,
+  variavel = "wind_speed")
+```
+
+### Pressão
+
+```{r}
+
+plot_stl_mensal(
+  dados = clima_mensal,
+  variavel = "meanpressure")
+```
+
+
+:::
+
+::: {.callout-tip title="Interpretação da Decomposição STL - Mensal"}
+
+A decomposição STL da temperatura confirma: sazonalidade anual forte e tendência levemente crescente no final do período.
+
+:::
+
+---
+
+## Visualização das Séries - Trimestrais {#sec-clima-vis-tri}
+
+Mudando a medida de tempo da série de diária para trimestral, tem-se:
+
+```{r clima-trimestral}
+
+clima_trimestral <- clima |>
+  mutate(
+    ano       = year(date),
+    trimestre = quarter(date),
+    periodo   = as.Date(paste0(
+      ano, "-",
+      case_when(
+        trimestre == 1 ~ "01",
+        trimestre == 2 ~ "04",
+        trimestre == 3 ~ "07",
+        trimestre == 4 ~ "10"
+      ),
+      "-01"
+    ))
+  ) |>
+  group_by(periodo) |>
+  summarise(
+    meantemp     = mean(meantemp,     na.rm = TRUE),
+    humidity     = mean(humidity,     na.rm = TRUE),
+    wind_speed   = mean(wind_speed,   na.rm = TRUE),
+    meanpressure = mean(meanpressure, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+::: {.panel-tabset}
+
+### Temperatura
+
+```{r}
+
+ggplot(clima_trimestral, aes(x = periodo, y = meantemp)) +
+  geom_line(color = "royalblue") +
+  labs(x = "Trimestre", y = "Temperatura (°C)") +
+  meu_tema()
+```
+
+A série mantém o comportamento sazonal observado anteriormente, porém de forma mais suavizada devido à agregação trimestral. As oscilações anuais continuam perceptíveis e não há tendência de longo prazo claramente definida.
+
+### Umidade
+
+```{r}
+
+ggplot(clima_trimestral, aes(x = periodo, y = humidity)) +
+  geom_line(color = "green") +
+  labs(x = "Trimestre", y = "Umidade (%)") +
+  meu_tema()
+```
+
+A agregação trimestral reduz parte da variabilidade diária, tornando mais evidente o padrão sazonal associado aos períodos de monções. Não há tendência significativa ao longo do período.
+
+### Vento
+
+```{r}
+
+ggplot(clima_trimestral, aes(x = periodo, y = wind_speed)) +
+  geom_line(color = "firebrick1") +
+  labs(x = "Trimestre", y = "Vento (km/h)") +
+  meu_tema()
+```
+
+A série trimestral do vento apresenta flutuações mais suaves e evidencia períodos recorrentes de maior intensidade ao longo dos anos, indicando sazonalidade moderada.
+
+### Pressão
+
+```{r}
+
+ggplot(clima_trimestral, aes(x = periodo, y = meanpressure)) +
+  geom_line(color = "darkblue") +
+  labs(x = "Trimestre", y = "Pressão (hPa)") +
+  meu_tema()
+```
+
+A série apresenta comportamento sazonal relativamente estável, com oscilações suaves entre os trimestres. Os valores extremos observados na série diária tornam-se menos evidentes após a agregação.
+
+:::
+
+
+## Decomposição STL - Séries Trimestrais {#sec-clima-decomp-tri}
+
+Abaixo apresenta-se a decomposição da temperatura média em suas componentes de *Tendência*, *Sazonalidade* e *Resíduo.*
+
+::: {.panel-tabset}
+
+```{r}
+
+# FUNÇÃO STL TRIMESTRAL
+
+plot_stl_trimestral <- function(dados, variavel, titulo) {
+
+  # Série temporal trimestral
+  ts_var <- ts(dados[[variavel]], frequency = 4)
+
+  # Decomposição STL
+  decomp <- stl(ts_var, s.window = "periodic")
+
+  # Data frame
+  decomp_df <- data.frame(
+    tempo  = dados$periodo,
+    Dados  = as.numeric(ts_var),
+    Tend.  = decomp$time.series[, "trend"],
+    Sazon. = decomp$time.series[, "seasonal"],
+    Res.   = decomp$time.series[, "remainder"]
+  )
+
+  # Formato longo
+  decomp_long <- decomp_df |>
+    pivot_longer(
+      cols = -tempo,
+      names_to = "Componente",
+      values_to = "Valor"
+    )
+
+  # Ordem dos painéis
+  decomp_long$Componente <- factor(
+    decomp_long$Componente,
+    levels = c(
+      "Dados",
+      "Tend.",
+      "Sazon.",
+      "Res."
+    )
+  )
+
+  # Gráfico
+  ggplot(decomp_long, aes(x = tempo, y = Valor)) +
+
+    geom_line(
+      color = "darkblue") +
+
+    facet_grid(
+      Componente ~ .,
+      scales = "free_y",
+      switch = "y"
+    ) +
+
+    labs(
+      x = "Período",
+      y = NULL
+    ) +
+
+    meu_tema() +
+
+    theme(
+      strip.placement = "outside",
+
+      strip.text.y.left = element_text(
+        angle = 90,
+        face = "bold"
+      ),
+
+      strip.background = element_blank(),
+
+      panel.spacing = unit(0.8, "lines")
+    )
+}
+```
+
+### Temperatura
+
+```{r}
+
+plot_stl_trimestral(
+  dados = clima_trimestral,
+  variavel = "meantemp")
+```
+
+### Umidade
+
+```{r}
+
+plot_stl_trimestral(
+  dados = clima_trimestral,
+  variavel = "humidity")
+
+```
+
+### Vento
+
+```{r}
+
+plot_stl_trimestral(
+  dados = clima_trimestral,
+  variavel = "wind_speed")
+```
+
+### Pressão
+
+```{r}
+plot_stl_trimestral(
+  dados = clima_trimestral,
+  variavel = "meanpressure")
+```
+
+:::
+
+::: {.callout-tip title="Interpretação da Decomposição STL - Trimestral"}
+
+A decomposição STL das séries trimestrais evidencia padrões sazonais mais suaves em comparação às frequências diária e mensal. A agregação reduz parte da variabilidade de curto prazo, facilitando a visualização da tendência e da componente sazonal ao longo do período analisado.
+
+:::
+
+---
+
+# COVID-19 no Estados Unidos {#sec-covid}
+
+A série temporal contém dados diários relacionados à COVID-19 nos Estados Unidos. Os dados cobrem o período de $12/12/2020$ até $09/05/2023$.
+
+::: {.callout-note title="Variáveis Registradas"}
+
+(i) Total de Vacinações; 
+
+(ii) Pessoas Vacinadas; 
+
+(iii) Pessoas Completamente Vacinadas;
+
+(iv) Doses Diárias de Vacinação;
+
+(v) Doses de Reforço (*Booster*).
+
+:::
+
+## Visualização das Séries - Diárias {#sec-covid-vis}
+
+```{r carrega-covid}
+
+covid_raw <- read_csv(
+  file.path(path_dados, "dados_covid.csv"),
+  show_col_types = FALSE
+) |>
+  mutate(date = as.Date(date))
+
+# País selecionado
+covid <- covid_raw |>
+  filter(location == "United States") |>
+  arrange(date)
+```
+
+::: {.panel-tabset}
+
+### Total de Vacinações
+
+```{r}
+ggplot(covid, aes(x = date, y = total_vaccinations)) +
+  geom_line(color = "gray55") +
+  labs(x = "Período", y = "Total de Vacinações") +
+  meu_tema()
+```
+
+A série apresenta crescimento acumulativo contínuo ao longo do tempo, refletindo o avanço da campanha nacional de vacinação.
+
+### Pessoas Vacinadas
+```{r}
+ggplot(covid, aes(x = date, y = people_vaccinated)) +
+  geom_line(color = "steelblue") +
+  labs(x = "Período", y = "Pessoas Vacinadas") +
+  meu_tema()
+```
+
+A quantidade de pessoas vacinadas cresce rapidamente no início da campanha, apresentando desaceleração gradual ao longo do período analisado.
+
+### Pessoas Completamente Vacinadas
+```{r}
+ggplot(covid, aes(x = date, y = people_fully_vaccinated)) +
+  geom_line(color = "purple") +
+  labs(x = "Período", y = "Pessoas Completamente Vacinadas") +
+  meu_tema()
+```
+
+A série evidencia a evolução do esquema vacinal completo na população, apresentando comportamento crescente ao longo do período.
+
+### Doses Diárias
+```{r}
+ggplot(covid, aes(x = date, y = daily_vaccinations)) +
+  geom_line(color = "firebrick1") +
+  labs(x = "Período", y = "Doses Diárias") +
+  meu_tema()
+```
+
+Observa-se elevada variabilidade diária na aplicação de doses, com períodos de aceleração e desaceleração da vacinação.
+
+### Doses de Reforço
+```{r}
+ggplot(covid, aes(x = date, y = total_boosters)) +
+  geom_line(color = "darkorange") +
+  labs(x = "Período", y = "Doses de Reforço") +
+  meu_tema()
+```
+
+A aplicação de doses de reforço torna-se mais intensa após as etapas iniciais da vacinação, apresentando crescimento acumulado ao longo do tempo.
+
+:::
+
+## Decomposição Espectral - Séries Diárias {#sec-covid-espectral}
+
+A análise espectral permite identificar ciclos e frequências dominantes nas séries temporais, evidenciando padrões periódicos presentes nos dados.
+
+::: {.panel-tabset}
+
+```{r}
+
+# FUNÇÃO PARA ANÁLISE ESPECTRAL
+
+plot_espectral <- function(dados, variavel, freq = 365) {
+
+  # Série temporal
+  ts_var <- ts(
+    na.omit(dados[[variavel]]),
+    frequency = freq
+  )
+
+  # Periodograma
+  spec <- spectrum(
+    ts_var,
+    plot = FALSE
+  )
+
+  # Data frame
+  spec_df <- data.frame(
+    frequencia = spec$freq,
+    densidade  = spec$spec
+  )
+
+  # Gráfico
+  ggplot(spec_df, aes(x = frequencia, y = densidade)) +
+
+    geom_line(color = "darkblue") +
+
+    labs(
+      x = "Frequência",
+      y = "Densidade Espectral"
+    ) +
+
+    meu_tema()
+}
+```
+
+### Total de Vacinações
+```{r}
+plot_espectral(
+  dados = covid,
+  variavel = "total_vaccinations"
+)
+```
+
+A análise espectral evidencia concentração de energia em baixas frequências, indicando predominância de tendência de longo prazo.
+
+### Pessoas Vacinadas
+```{r}
+plot_espectral(
+  dados = covid,
+  variavel = "people_vaccinated"
+)
+```
+
+A série apresenta predominância de componentes de baixa frequência, refletindo crescimento gradual da vacinação ao longo do tempo.
+
+### Pessoas Completamente Vacinadas
+```{r}
+plot_espectral(
+  dados = covid,
+  variavel = "people_fully_vaccinated"
+)
+```
+
+Observa-se comportamento semelhante às demais séries acumuladas, com maior concentração espectral em frequências baixas.
+
+### Doses Diárias
+```{r}
+plot_espectral(
+  dados = covid,
+  variavel = "daily_vaccinations"
+)
+```
+
+A série apresenta maior dispersão espectral, indicando presença de oscilações de curto prazo e maior variabilidade temporal.
+
+### Doses de Reforço
+```{r}
+plot_espectral(
+  dados = covid,
+  variavel = "total_boosters"
+)
+```
+
+A componente espectral concentra-se em baixas frequências, refletindo crescimento acumulativo das doses de reforço.
+
+:::
+
+::: {.callout-tip title="Interpretação da Decomposição Espectral"}
+
+As séries acumuladas de vacinação apresentam forte predominância de componentes de baixa frequência, característica típica de séries com tendência crescente ao longo do tempo. Já a série de doses diárias evidencia maior variabilidade e presença de oscilações de curto prazo.
+
+:::
+
+---
+
+# Questão 3 - Desmatamento na Amazônia {#sec-dmt}
+
+```{r carrega-dmt}
+
+dmt <- read_csv(
+  file.path(path_dados, "dados_desmatamento.csv"),
+  show_col_types = FALSE
+) |>
+  rename(ano = referencia) |>
+  pivot_longer(
+    cols      = -c(ano, area_total_desmatamento),
+    names_to  = "estado",
+    values_to = "area_km2"
+  ) |>
+  mutate(
+    estado = estado |>
+      str_replace_all("_", " ") |>
+      str_to_title()
+  )
+```
+
+A série temporal contém dados anuais de desmatamento na Amazônia Legal brasileira. Os dados cobrem o período de `r min(dmt$ano)` até `r max(dmt$ano)`.
+
+::: {.callout-note title="Variáveis Registradas"}
+
+(i) Área Total Desmatada; 
+
+(ii) Área Desmatada por Estado da Amazônia Legal.
+
+:::
+
+## Visualização das Séries - ANUAIS {#sec-dmt-vis}
+
+::: {.panel-tabset}
+
+### Área Total
+```{r}
+dmt_total <- dmt |>
+  distinct(ano, area_total_desmatamento)
+
+ggplot(dmt_total,
+       aes(x = ano,
+           y = area_total_desmatamento)) +
+
+  geom_line(
+    color = "darkgreen",
+    linewidth = 1
+  ) +
+
+  geom_point(
+    color = "darkgreen"
+  ) +
+
+  labs(
+    x = "Ano",
+    y = "Área Desmatada (km²)"
+  ) +
+
+  meu_tema()
+```
+
+A série apresenta forte tendência temporal, com crescimento expressivo até meados da década de 1990, seguido de redução gradual até aproximadamente 2012. Nos anos mais recentes observa-se retomada do crescimento do desmatamento.
+
+### Pará
+```{r}
+ggplot(
+  filter(dmt, str_detect(estado, "^Par")),
+  aes(x = ano, y = area_km2)
+) +
+
+  geom_line(color = "firebrick1") +
+
+  geom_point(color = "firebrick1") +
+
+  labs(
+    x = "Ano",
+    y = "Área Desmatada (km²)"
+  ) +
+
+  meu_tema()
+```
+
+O Pará apresenta os maiores volumes históricos de desmatamento da Amazônia Legal, com oscilações relevantes ao longo do período analisado.
+
+### Mato Grosso
+```{r}
+ggplot(
+  filter(dmt, estado == "Mato Grosso"),
+  aes(x = ano, y = area_km2)
+) +
+
+  geom_line(color = "darkorange3") +
+
+  geom_point(color = "darkorange3") +
+
+  labs(
+    x = "Ano",
+    y = "Área Desmatada (km²)"
+  ) +
+
+  meu_tema()
+```
+
+A série apresenta forte crescimento nas décadas iniciais, seguido de redução após os anos 2000 e posterior retomada recente.
+
+### Rondônia
+```{r}
+ggplot(
+  filter(dmt, str_detect(estado, "^Rond")),
+  aes(x = ano, y = area_km2)
+) +
+
+  geom_line(color = "royalblue") +
+
+  geom_point(color = "royalblue") +
+
+  labs(
+    x = "Ano",
+    y = "Área Desmatada (km²)"
+  ) +
+
+  meu_tema()
+```
+
+Rondônia apresenta níveis elevados de desmatamento principalmente entre os anos 1990 e 2005, com posterior desaceleração.
+
+### Amapá
+```{r}
+ggplot(
+  filter(dmt, estado == "Amapá"),
+  aes(x = ano, y = area_km2)
+) +
+
+  geom_line(color = "darkgreen") +
+
+  geom_point(color = "darkgreen") +
+
+  labs(
+    x = "Ano",
+    y = "Área Desmatada (km²)"
+  ) +
+
+  meu_tema()
+```
+
+O Amapá apresenta baixos níveis de desmatamento durante praticamente todo o período analisado.
+
+:::
+

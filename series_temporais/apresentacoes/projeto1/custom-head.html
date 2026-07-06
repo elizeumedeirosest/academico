@@ -1,0 +1,355 @@
+<style>
+/* Fontes */
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=JetBrains+Mono&display=swap');
+
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  // Menu de navegação customizado sem bugs de logo
+  document.addEventListener('DOMContentLoaded', function () {
+    var wrapper = document.createElement('div');
+    wrapper.innerHTML = [
+      '<div id="uepb-menu-btn">',
+        '<span></span><span></span><span></span>',
+      '</div>',
+      '<div id="uepb-nav-overlay">',
+        '<div id="uepb-nav-panel">',
+          '<div class="nav-header">',
+            '<button id="uepb-nav-close">&#10005;</button>',
+          '</div>',
+          '<div class="nav-items" id="uepb-nav-items"></div>',
+          '<div class="nav-footer">',
+            '<button class="nav-btn-full" id="uepb-fullscreen">&#9638;&nbsp; Tela cheia</button>',
+          '</div>',
+        '</div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(wrapper);
+
+    var style = document.createElement('style');
+    style.textContent = [
+      '#uepb-menu-btn{position:fixed;top:12px;left:12px;width:36px;height:36px;',
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;',
+      'cursor:pointer;z-index:9999;background:rgba(37, 99, 235, 0.95);border-radius:7px;padding:7px;',
+      'box-shadow:0 2px 10px rgba(37, 99, 235, 0.4);transition:background .2s,transform .15s;}',
+      '#uepb-menu-btn:hover{background:#1e3a8a;transform:scale(1.06);}',
+      '#uepb-menu-btn span{display:block;width:18px;height:2px;background:#fff;border-radius:2px;}',
+
+      '#uepb-nav-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);',
+      'backdrop-filter:blur(3px);z-index:9998;display:none;opacity:0;transition:opacity .25s;}',
+      '#uepb-nav-overlay.open{display:flex!important;opacity:1;}',
+
+      '#uepb-nav-panel{position:absolute;top:0;left:0;width:300px;height:100%;',
+      'background:#0f172a;display:flex;flex-direction:column;',
+      'box-shadow:4px 0 32px rgba(0,0,0,0.6);',
+      'transform:translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1);}',
+      '#uepb-nav-overlay.open #uepb-nav-panel{transform:translateX(0);}',
+
+      '.nav-header{display:flex;align-items:center;justify-content:flex-end;',
+      'padding:12px 14px 10px;border-bottom:1px solid rgba(37, 99, 235, 0.2);}',
+      '#uepb-nav-close{background:none;border:none;color:rgba(255,255,255,0.45);',
+      'font-size:1em;cursor:pointer;padding:4px 8px;border-radius:4px;transition:all .15s;}',
+      '#uepb-nav-close:hover{color:#fff;background:rgba(37, 99, 235, 0.2);}',
+
+      '.nav-items{flex:1;overflow-y:auto;padding:8px 0;',
+      'scrollbar-width:thin;scrollbar-color:#2563eb transparent;}',
+      '.nav-item{display:flex;align-items:center;gap:10px;padding:9px 16px;',
+      'cursor:pointer;transition:background .15s;color:rgba(255,255,255,0.7);',
+      'font-family:"Montserrat",sans-serif;font-size:0.75em;line-height:1.3;',
+      'border-left:3px solid transparent;}',
+      '.nav-item:hover{background:rgba(37, 99, 235, 0.12);color:#fff;border-left-color:#2563eb;}',
+      '.nav-item.active{background:rgba(37, 99, 235, 0.2);color:#fff;border-left-color:#2563eb;font-weight:600;}',
+      '.nav-item-num{min-width:22px;height:22px;background:rgba(37, 99, 235, 0.15);',
+      'border-radius:4px;display:flex;align-items:center;justify-content:center;',
+      'font-size:0.72em;font-weight:700;color:#2563eb;flex-shrink:0;}',
+      '.nav-item.active .nav-item-num{background:#2563eb;color:#fff;}',
+
+      '.nav-footer{padding:12px 16px;border-top:1px solid rgba(37, 99, 235, 0.15);}',
+      '.nav-btn-full{width:100%;background:rgba(37, 99, 235, 0.12);border:1px solid rgba(37, 99, 235, 0.25);',
+      'color:rgba(255,255,255,0.7);border-radius:6px;padding:7px 10px;font-size:0.75em;',
+      'cursor:pointer;transition:all .15s;font-family:"Montserrat",sans-serif;}',
+      '.nav-btn-full:hover{background:rgba(37, 99, 235, 0.3);color:#fff;}',
+
+      '.reveal .slide-menu-button{display:none!important;}'
+    ].join('');
+    document.head.appendChild(style);
+
+    var btn      = document.getElementById('uepb-menu-btn');
+    var overlay  = document.getElementById('uepb-nav-overlay');
+    var closeBtn = document.getElementById('uepb-nav-close');
+    var navItems = document.getElementById('uepb-nav-items');
+    var fullBtn  = document.getElementById('uepb-fullscreen');
+
+    function openMenu()  {
+      overlay.style.display = 'flex';
+      requestAnimationFrame(function () { overlay.classList.add('open'); });
+      buildNav();
+    }
+    function closeMenu() {
+      overlay.classList.remove('open');
+      setTimeout(function () { overlay.style.display = 'none'; }, 300);
+    }
+
+    btn.addEventListener('click', openMenu);
+    closeBtn.addEventListener('click', closeMenu);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeMenu(); });
+
+    // Fullscreen
+    function updateFullLabel() {
+      fullBtn.innerHTML = document.fullscreenElement
+        ? '&#9638;&nbsp; Sair da tela cheia'
+        : '&#9638;&nbsp; Tela cheia';
+    }
+    updateFullLabel();
+    document.addEventListener('fullscreenchange', updateFullLabel);
+    fullBtn.addEventListener('click', function () {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){});
+      else document.exitFullscreen();
+      closeMenu();
+    });
+
+    // ── Menu: lista de slides ──────────────────────────────────────────────────
+    function getLabel(slide, i) {
+      if (!slide) return 'Slide ' + (i + 1);
+      if (slide.classList.contains('title-custom-slide') || slide.classList.contains('slide-capa-wrapper')) {
+        var capaTitle = slide.querySelector('.main-title-accent');
+        if (capaTitle) {
+          var txt = capaTitle.textContent.trim();
+          return txt.length > 30 ? txt.substring(0, 30) + '…' : txt;
+        }
+        return 'Capa';
+      }
+      if (slide.classList.contains('obrigado-slide'))
+        return 'FIM DA APRESENTAÇÃO';
+      var h = slide.querySelector('h1,h2,h3');
+      if (h) {
+        var txt = h.textContent.replace(/[^\w\s\-–áéíóúàâêôãõçÁÉÍÓÚÀÂÊÔÃÕÇ!]/g, '').trim();
+        if (txt.length > 1) return txt;
+      }
+      return 'Slide ' + (i + 1);
+    }
+
+    function buildNav() {
+      if (!window.Reveal) return;
+      navItems.innerHTML = '';
+
+      var allSlides = Reveal.getSlides();
+      var curIndices = Reveal.getIndices();
+
+      allSlides.forEach(function (slide, i) {
+        var label   = getLabel(slide, i);
+        var indices = Reveal.getIndices(slide); 
+        var isCurrent = (indices.h === curIndices.h && (indices.v || 0) === (curIndices.v || 0));
+
+        var item = document.createElement('div');
+        item.className = 'nav-item' + (isCurrent ? ' active' : '');
+        var numStyle = (indices.v > 0)
+          ? ' style="background:rgba(37, 99, 235, 0.08);color:rgba(37, 99, 235, 0.5);font-size:0.65em"'
+          : '';
+        item.innerHTML = '<span class="nav-item-num"' + numStyle + '>' + (i + 1) + '</span><span>' + label + '</span>';
+        if (indices.v > 0) {
+          item.style.paddingLeft = '28px';
+          item.style.fontSize = '0.9em';
+          item.style.color = 'rgba(255,255,255,0.55)';
+        }
+
+        item.addEventListener('click', (function (h, v) {
+          return function () {
+            Reveal.slide(h, v, 0);
+            closeMenu();
+          };
+        })(indices.h, indices.v || 0));
+
+        navItems.appendChild(item);
+      });
+    }
+
+    // Atualiza número do slide com zero a esquerda
+    function formatSlideNum() {
+      if (!window.Reveal) return;
+      var el = document.querySelector('.reveal .slide-number');
+      if (el) {
+        var h = Reveal.getIndices().h + 1;
+        el.innerHTML = h < 10 ? '0' + h : h;
+      }
+    }
+    Reveal.on('slidechanged', formatSlideNum);
+    Reveal.on('ready', formatSlideNum);
+
+    // Substitui \azul{"texto"} por span com estilo azul
+    function replaceAzul(node) {
+      if (node.nodeType === 3) {
+        var match = node.nodeValue.match(/\\azul\{"?([^"}]+)"?\}/);
+        if (match) {
+          var span = document.createElement('span');
+          span.style.color = '#2563eb';
+          span.style.fontWeight = '700';
+          span.textContent = match[1];
+          
+          var parts = node.nodeValue.split(match[0]);
+          var parent = node.parentNode;
+          if (parent) {
+            parent.insertBefore(document.createTextNode(parts[0]), node);
+            parent.insertBefore(span, node);
+            var remaining = document.createTextNode(parts.slice(1).join(match[0]));
+            parent.insertBefore(remaining, node);
+            parent.removeChild(node);
+            replaceAzul(remaining);
+          }
+        }
+      } else if (node.nodeType === 1 && node.nodeName !== 'SCRIPT' && node.nodeName !== 'STYLE' && !node.classList.contains('accent-wrapper')) {
+        var children = [];
+        for (var i = 0; i < node.childNodes.length; i++) {
+          children.push(node.childNodes[i]);
+        }
+        for (var i = 0; i < children.length; i++) {
+          replaceAzul(children[i]);
+        }
+      }
+    }
+
+    // Substitui \balao{palavra}{explicação} por tooltip interativo
+    function replaceBalao(node) {
+      if (node.nodeType === 3) {
+        var match = node.nodeValue.match(/\\balao\{([^}]+)\}\{([^}]+)\}/);
+        if (match) {
+          var wrapper = document.createElement('span');
+          wrapper.className = 'balao-wrapper';
+          wrapper.textContent = match[1];
+
+          var tip = document.createElement('span');
+          tip.className = 'balao-tip';
+          tip.textContent = match[2];
+          wrapper.appendChild(tip);
+
+          var parts = node.nodeValue.split(match[0]);
+          var parent = node.parentNode;
+          if (parent) {
+            parent.insertBefore(document.createTextNode(parts[0]), node);
+            parent.insertBefore(wrapper, node);
+            var remaining = document.createTextNode(parts.slice(1).join(match[0]));
+            parent.insertBefore(remaining, node);
+            parent.removeChild(node);
+            replaceBalao(remaining);
+          }
+        }
+      } else if (node.nodeType === 1 && node.nodeName !== 'SCRIPT' && node.nodeName !== 'STYLE' && !node.classList.contains('balao-wrapper')) {
+        var children = [];
+        for (var i = 0; i < node.childNodes.length; i++) {
+          children.push(node.childNodes[i]);
+        }
+        for (var i = 0; i < children.length; i++) {
+          replaceBalao(children[i]);
+        }
+      }
+    }
+
+    // Substitui /topico{num}{titulo}{descricao} por card de tópico estilizado
+    function replaceTopico(node) {
+      if (node.nodeType === 3) {
+        var match = node.nodeValue.match(/\/topico\{([^}]+)\}\{([^}]+)\}\{([^}]+)\}/);
+        if (match) {
+          var card = document.createElement('div');
+          card.className = 'topico-card';
+          card.innerHTML = '<span class="topico-num">' + match[1] + '</span>' +
+            '<span class="topico-title">' + match[2] + '</span>' +
+            '<p class="topico-desc">' + match[3] + '</p>';
+
+          var parts = node.nodeValue.split(match[0]);
+          var parent = node.parentNode;
+          if (parent) {
+            parent.insertBefore(document.createTextNode(parts[0]), node);
+            parent.insertBefore(card, node);
+            var remaining = document.createTextNode(parts.slice(1).join(match[0]));
+            parent.insertBefore(remaining, node);
+            parent.removeChild(node);
+            replaceTopico(remaining);
+          }
+        }
+      } else if (node.nodeType === 1 && node.nodeName !== 'SCRIPT' && node.nodeName !== 'STYLE') {
+        var children = [];
+        for (var i = 0; i < node.childNodes.length; i++) {
+          children.push(node.childNodes[i]);
+        }
+        for (var i = 0; i < children.length; i++) {
+          replaceTopico(children[i]);
+        }
+      }
+    }
+
+    // Substitui /conclusao{num}{titulo}{descricao} por card de conclusão estilizado
+    function replaceConclusao(node) {
+      if (node.nodeType === 3) {
+        var match = node.nodeValue.match(/\/conclusao\{([^}]+)\}\{([^}]+)\}\{([^}]+)\}/);
+        if (match) {
+          var card = document.createElement('div');
+          card.className = 'conclusao-card';
+          card.innerHTML = '<span class="conclusao-num">' + match[1] + '</span>' +
+            '<span class="conclusao-title">' + match[2] + '</span>' +
+            '<p class="conclusao-desc">' + match[3] + '</p>';
+
+          var parts = node.nodeValue.split(match[0]);
+          var parent = node.parentNode;
+          if (parent) {
+            parent.insertBefore(document.createTextNode(parts[0]), node);
+            parent.insertBefore(card, node);
+            var remaining = document.createTextNode(parts.slice(1).join(match[0]));
+            parent.insertBefore(remaining, node);
+            parent.removeChild(node);
+            replaceConclusao(remaining);
+          }
+        }
+      } else if (node.nodeType === 1 && node.nodeName !== 'SCRIPT' && node.nodeName !== 'STYLE') {
+        var children = [];
+        for (var i = 0; i < node.childNodes.length; i++) {
+          children.push(node.childNodes[i]);
+        }
+        for (var i = 0; i < children.length; i++) {
+          replaceConclusao(children[i]);
+        }
+      }
+    }
+
+    function runAllReplacements() {
+      replaceAzul(document.body);
+      replaceBalao(document.body);
+      replaceTopico(document.body);
+      replaceConclusao(document.body);
+    }
+
+    if (window.Reveal) {
+      Reveal.on('ready', runAllReplacements);
+      if (Reveal.isReady()) runAllReplacements();
+    } else {
+      document.addEventListener('DOMContentLoaded', runAllReplacements);
+    }
+
+  // Oculta a logo global (do rodape_e_logo) apenas no primeiro slide (Capa)
+  function toggleGlobalElements(event) {
+    var idx = event ? event.indexh : (Reveal.getIndices ? Reveal.getIndices().h : 0);
+    var isFirstSlide = idx === 0;
+    
+    var globLogos = document.querySelectorAll('.global-logo');
+    globLogos.forEach(function(logo) {
+      if (isFirstSlide) {
+        logo.style.setProperty('display', 'none', 'important');
+      } else {
+        logo.style.setProperty('display', 'flex', 'important');
+      }
+    });
+  }
+  
+  Reveal.on('slidechanged', toggleGlobalElements);
+  Reveal.on('ready', toggleGlobalElements);
+  
+  // Executa imediatamente caso o Reveal já esteja pronto
+  setTimeout(function() {
+    toggleGlobalElements();
+  }, 100);
+
+  });
+})();
+</script>

@@ -1,0 +1,1138 @@
+---
+tipo-documento: "Relatório"
+title: "Análise e Modelagem de Séries Temporais"
+subtitle: "Séries Temporais"
+author: "Elizeu Silva de Medeiros"
+date: today
+date-format: "DD [de] MMMM [de] YYYY"
+lang: pt-BR
+
+bibliography: referencias.bib
+csl: abnt.csl
+
+filters:
+  - inject-meta.lua
+
+format:
+  html:
+    theme:
+      - cosmo
+      - relatorio.scss
+    include-in-header: cabecalho.html
+    toc: true
+    toc-title: "Sumário"
+    toc-depth: 3
+    toc-location: left
+    toc-expand: 1
+    number-sections: true
+    number-depth: 3
+    anchor-sections: true
+    smooth-scroll: true
+    code-fold: true
+    code-summary: "ver código"
+    code-overflow: wrap
+    citations-hover: true
+    footnotes-hover: true
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    html-math-method: mathjax
+    df-print: kable
+    embed-resources: true
+    css: |
+      .quarto-inline-citation-hover {
+        text-align: justify;
+        text-indent: 0 !important;
+      }
+      .quarto-citation-hover-content {
+        text-align: justify;
+        text-indent: 0 !important;
+        padding: 8px 12px;
+        line-height: 1.6;
+      }
+      .quarto-citation-hover-content p {
+        text-align: justify;
+        margin: 0;
+        padding: 0;
+        text-indent: 0;
+      }
+
+execute:
+  echo: false
+  warning: false
+  message: false
+
+engine: knitr
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  fig.width  = 14,
+  fig.height = 7,
+  fig.retina = 2,
+  out.width  = "100%",
+  fig.align  = "center",
+  dev        = "png",
+  dev.args   = list(type = "cairo-png")
+)
+
+# Função Padrão para Tabelas
+tabela_padrao <- function(df, caption = NULL, colapsar = NULL, ...) {
+  k <- knitr::kable(df, format = "html", caption = caption, escape = FALSE, align = "c", ...) |> 
+    kableExtra::kable_styling(full_width = FALSE, position = "center", bootstrap_options = "hover")
+  
+  if (!is.null(colapsar)) {
+    k <- k |> kableExtra::collapse_rows(columns = colapsar, valign = "middle")
+  }
+  return(k)
+}
+
+
+# Lib's
+use("dplyr", "tidyr", "knitr", "kableExtra", "readr", "readxl", "ggplot2", "patchwork", "scales", "shadowtext", "lubridate", "tibble", "colorspace")
+
+# Diretório raiz
+.raiz <- if (file.exists(file.path(getwd(), "outputs"))) {
+  getwd()
+} else {
+  file.path(getwd(), "..")
+}
+dir_outputs_serie1 <- file.path(.raiz, "outputs", "serie1")
+dir_outputs_serie2 <- file.path(.raiz, "outputs", "serie2")
+dir_outputs        <- dir_outputs_serie1
+
+# Carregamento do modelo em RDS
+arquivo_rds <- file.path(dir_outputs, "modelos_series_temporais.rds")
+
+if(file.exists(arquivo_rds)) {
+  res <- readRDS(arquivo_rds)
+  
+  dados_sub        <- res$dados_sub
+  dados_treino     <- res$dados_treino
+  dados_teste      <- res$dados_teste
+  ts_treino_multi  <- res$ts_treino_multi
+  y_teste_real     <- res$y_teste_real
+  tabela_metricas  <- res$tabela_metricas
+  tabela_dm        <- res$tabela_dm
+  
+  prev_stlf        <- res$prev_stlf
+  prev_holt        <- res$prev_holt
+  prev_holt_damped <- res$prev_holt_damped
+  prev_hw_aditivo  <- res$prev_hw_aditivo
+  prev_hw_mult     <- res$prev_hw_mult
+  
+  datas_treino <- dados_treino$data
+  datas_teste  <- dados_teste$data
+  
+  nomes_modelos <- c("STLF", "Holt", "Holt-Damped", "HW-Aditivo", "HW-Multiplicativo")
+  cores_modelos <- c(
+    "Real"              = "gray",
+    "STLF"              = "royalblue1",
+    "Holt"              = "darkorange",
+    "Holt-Damped"       = "green",
+    "HW-Aditivo"        = "firebrick1",
+    "HW-Multiplicativo" = "darkblue"
+  )
+  
+  # Dataframes de previsões
+  df_prev <- data.frame(
+    data                = datas_teste,
+    Real                = y_teste_real,
+    STLF                = prev_stlf,
+    Holt                = prev_holt,
+    `Holt-Damped`       = prev_holt_damped,
+    `HW-Aditivo`        = prev_hw_aditivo,
+    `HW-Multiplicativo` = prev_hw_mult,
+    check.names = FALSE
+  ) |>
+    pivot_longer(-data, names_to = "Modelo", values_to = "valor") |>
+    mutate(Modelo = factor(Modelo, levels = c("Real", nomes_modelos)))
+
+  df_res <- data.frame(
+    data                = datas_teste,
+    STLF                = y_teste_real - prev_stlf,
+    Holt                = y_teste_real - prev_holt,
+    `Holt-Damped`       = y_teste_real - prev_holt_damped,
+    `HW-Aditivo`        = y_teste_real - prev_hw_aditivo,
+    `HW-Multiplicativo` = y_teste_real - prev_hw_mult,
+    check.names = FALSE
+  ) |>
+    pivot_longer(-data, names_to = "Modelo", values_to = "residuo") |>
+    mutate(Modelo = factor(Modelo, levels = nomes_modelos))
+}
+
+plot_real_vs_prev <- function(modelo_nome, prev_vec, cor) {
+  data.frame(data = datas_teste, real = y_teste_real, previsto = prev_vec) |>
+    ggplot(aes(x = data)) +
+    geom_line(aes(y = real), color = "gray", linewidth = 0.5, alpha = 1) +
+    geom_line(aes(y = previsto), color = cor, linewidth = 0.6, alpha = 1) +
+    scale_x_date(breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"), date_labels = "%Y") +
+    labs(x = "Período", y = "Energia (MWmed)") +
+    meu_tema(estilo = 2, fonte = "LM Sans") 
+}
+```
+
+# Resumo
+
+O relatório apresenta uma análise comparativa de previsão em duas séries temporais com naturezas distintas. A primeira corresponde à carga diária de energia elétrica no subsistema Sudeste do Operador Nacional do Sistema Elétrico, marcada por sazonalidade semanal e anual. A segunda corresponde ao saldo mensal da carteira de crédito total no Brasil, cuja evolução apresenta crescimento persistente e menor oscilação periódica aparente. O objetivo é avaliar como métodos de suavização exponencial e decomposição sazonal se comportam diante de padrões diferentes de frequência, tendência e variabilidade. Foram comparados os modelos STLF, Holt, Holt com tendência amortecida, Holt Winters aditivo e multiplicativo. A validação foi feita pela separação temporal entre treino e teste, com previsões de um passo à frente nos dois cenários. A qualidade preditiva foi avaliada por RMSE, MAE, MAPE, sMAPE, MASE, Theil's U, UMBRAE e Entropia, além do teste de Diebold Mariano para comparação estatística entre os pares de modelos.
+
+**Palavras chave:** Séries temporais; Previsão; Suavização exponencial; Métricas de erro; Diebold Mariano.
+
+# Introdução
+
+Séries temporais são observações registradas ao longo do tempo. Por meio de sua análise, é possível identificar padrões de comportamento, avaliar a dinâmica de um processo e realizar previsões para períodos futuros com base nas informações históricas disponíveis. No entanto, tal tarefa raramente se resume à simples extrapolação de tendências observadas, uma vez que séries provenientes de contextos econômicos, energéticos e operacionais costumam apresentar características complexas, como tendências de longo prazo, ciclos, sazonalidades, mudanças estruturais, variações de escala e impactos decorrentes de eventos externos. Dessa forma, a escolha de um método de previsão adequado deve levar em consideração a estrutura temporal da série e os mecanismos que influenciam seu comportamento ao longo do tempo, não se restringindo apenas à obtenção de um bom ajuste aos dados observados.
+
+Neste trabalho, foram selecionadas duas séries temporais com características distintas, com o intuito de avaliar o desempenho dos métodos em diferentes contextos. A primeira corresponde à carga de energia elétrica, observada diariamente, e apresenta padrões recorrentes associados tanto ao calendário semanal quanto ao ciclo anual, refletindo comportamentos sazonais bem definidos. Em contrapartida, a segunda refere-se ao crédito total, registrado mensalmente, estando relacionada à dinâmica econômica e caracterizada por uma trajetória de crescimento acumulado, com menor influência aparente de ciclos de curto prazo. A análise conjunta dessas séries permitiu avaliar se os métodos de suavização e decomposição estudados mantêm desempenho consistente diante de estruturas temporais distintas.
+
+# Fundamentação Teórica
+
+A previsão em séries temporais busca estimar valores futuros de uma variável $y_t$ ao longo do tempo. Em modelos de suavização exponencial, observações recentes recebem maior peso que observações antigas, o que torna a previsão sensível a mudanças no nível e na tendência da série [@hyndman2018]. Com base nesse princípio, diferentes extensões da suavização exponencial foram desenvolvidas para acomodar características específicas das séries temporais. Entre elas, destaca-se o método de Holt, que amplia a suavização simples ao incorporar uma componente de tendência.
+
+Considerando $\ell_t$ como o nível da série e $b_t$ como sua tendência, o método de Holt pode ser representado por:
+
+$$
+\ell_t = \alpha y_t + (1-\alpha)(\ell_{t-1}+b_{t-1})
+$$
+
+$$
+b_t = \beta(\ell_t-\ell_{t-1}) + (1-\beta)b_{t-1}
+$$
+
+$$
+\hat{y}_{t+h|t} = \ell_t + hb_t
+$$
+
+em que $\alpha$ e $\beta$ representam parâmetros de suavização para o nível e para a tendência, respectivamente.
+
+Uma variação desse método é o Holt amortecido, que introduz um parâmetro de amortecimento $\phi$ com o objetivo de reduzir gradualmente a influência da tendência nas previsões futuras. Nesse caso, a previsão é dada por:
+
+$$
+\hat{y}_{t+h|t} = \ell_t + (\phi + \phi^2 + \cdots + \phi^h)b_t
+$$
+
+em que $0 < \phi < 1$. Essa modificação evita extrapolações excessivamente crescentes ou decrescentes em horizontes mais longos.
+
+Quando há sazonalidade, os métodos de Holt Winters adicionam uma componente periódica ao processo de previsão. A forma aditiva é adequada quando a amplitude sazonal permanece aproximadamente constante ao longo do tempo. Nesse caso, as equações do modelo podem ser escritas como:
+
+$$
+\ell_t = \alpha(y_t-s_{t-m}) + (1-\alpha)(\ell_{t-1}+b_{t-1})
+$$
+
+$$
+b_t = \beta(\ell_t-\ell_{t-1}) + (1-\beta)b_{t-1}
+$$
+
+$$
+s_t = \gamma(y_t-\ell_t) + (1-\gamma)s_{t-m}
+$$
+
+$$
+\hat{y}*{t+h|t} = \ell_t + hb_t + s*{t-m+h}
+$$
+
+em que $s_t$ representa a componente sazonal, $\gamma$ é o parâmetro de suavização sazonal e $m$ corresponde ao período da sazonalidade.
+
+Por outro lado, quando a amplitude da sazonalidade cresce juntamente com o nível da série, a forma multiplicativa tende a ser mais apropriada. Nesse caso, a previsão é dada por:
+
+$$
+\hat{y}*{t+h|t} = (\ell_t + hb_t)s*{t-m+h}
+$$
+
+Em séries com padrões mais complexos, como a carga de energia diária, a decomposição STLF combina técnicas de decomposição e previsão. O método parte da decomposição da série em componentes de tendência, sazonalidade e resíduo:
+
+$$
+y_t = T_t + S_t + R_t
+$$
+
+em que $T_t$ representa a tendência, $S_t$ a componente sazonal e $R_t$ o componente residual. Após a remoção da sazonalidade por meio da decomposição STL, a série ajustada é modelada e posteriormente recombinada à componente sazonal para obtenção das previsões finais [@cleveland1990].
+
+A sazonalidade complexa ocorre quando uma série apresenta mais de um ciclo relevante. Na série de energia, a periodicidade semanal reflete alterações recorrentes entre dias úteis e fins de semana, enquanto a periodicidade anual capta mudanças associadas a estações, calendário e condições de demanda. Por isso, a série foi tratada como multissazonal, com períodos $7$ e $365$. Na série de crédito total, a frequência mensal permite representar um ciclo anual com período $12$, embora a característica predominante seja a tendência de longo prazo.
+
+Outro ponto metodológico central é a previsão um passo à frente, também conhecida como rolling origin. Nesse procedimento, o modelo usa o conjunto de treino para prever o primeiro ponto do teste. Em seguida, o valor real observado é incorporado ao histórico antes da previsão seguinte. Assim, para cada instante $t$, a previsão de $t + 1$ utiliza apenas informações que estariam disponíveis até $t$. Essa estratégia reduz a degradação comum em previsões longas e representa uma situação operacional mais realista.
+
+Após a geração das previsões, torna-se necessário avaliar o desempenho dos modelos de forma quantitativa. Como diferentes métricas enfatizam aspectos distintos do erro de previsão, nenhuma medida isolada é suficiente para caracterizar completamente a qualidade de um modelo. Algumas métricas são mais sensíveis a grandes desvios, outras privilegiam a interpretação na escala original dos dados ou permitem comparações relativas entre séries e modelos. Por esse motivo, foram utilizadas métricas complementares, buscando uma avaliação mais abrangente dos resultados obtidos.
+
+Considerando valores reais $y_t$, previsões $\hat{y}_t$, erros $e_t = y_t - \hat{y}_t$ e tamanho de teste $n$, as medidas utilizadas foram:
+
+$$
+RMSE = \sqrt{\frac{1}{n}\sum_{t=1}^{n}(y_t - \hat{y}_t)^2}
+$$
+
+O RMSE penaliza desvios grandes com mais intensidade, pois eleva os erros ao quadrado antes de calcular a média. Dessa forma, erros extremos exercem maior influência sobre o resultado final, tornando essa métrica particularmente útil quando se deseja identificar modelos que evitam previsões muito distantes dos valores observados.
+
+$$
+MAE = \frac{1}{n}\sum_{t=1}^{n}|y_t - \hat{y}_t|
+$$
+
+O MAE mede o erro médio absoluto na unidade original da série. Por não elevar os erros ao quadrado, sua interpretação é mais direta e menos sensível a observações extremas, fornecendo uma medida intuitiva da magnitude média dos desvios de previsão.
+
+$$
+MAPE = \frac{1}{n}\sum_{t=1}^{n}\left|\frac{y_t - \hat{y}_t}{y_t}\right|
+$$
+
+O MAPE expressa o erro em termos relativos ao valor observado. Sua interpretação percentual facilita a comparação entre diferentes contextos e escalas de dados. Entretanto, a métrica pode apresentar problemas quando a série possui valores nulos ou muito próximos de zero.
+
+$$
+sMAPE = \frac{1}{n}\sum_{t=1}^{n}\frac{2|y_t - \hat{y}_t|}{|y_t| + |\hat{y}_t|}
+$$
+
+O sMAPE também mede erro relativo, mas utiliza simultaneamente os valores observados e previstos no denominador. Essa modificação reduz parte da assimetria presente no MAPE e tende a produzir comparações mais equilibradas entre superestimações e subestimações.
+
+$$
+MASE = \frac{\frac{1}{n}\sum_{t=1}^{n}|y_t - \hat{y}*t|}{\frac{1}{m - 1}\sum*{t=2}^{m}|y_t^{treino} - y_{t-1}^{treino}|}
+$$
+
+O MASE compara o erro médio do modelo com uma escala derivada da variação média observada no conjunto de treino. Por ser uma medida adimensional, permite comparações entre séries com magnitudes distintas. Valores menores indicam melhor desempenho relativo.
+
+$$
+Theil's\ U = \frac{RMSE_{modelo}}{RMSE_{naive}}
+$$
+
+Theil's U compara o desempenho do modelo com uma previsão ingênua de referência. Valores inferiores a $1$ indicam que o modelo supera a abordagem ingênua, enquanto valores superiores a $1$ sugerem desempenho inferior.
+
+$$
+UMBRAE = 2 \cdot \frac{1}{n}\sum_{t=1}^{n}\frac{|y_t - \hat{y}_t|}{|y_t| + |\hat{y}_t|}
+$$
+
+O UMBRAE é uma medida relativa e limitada, característica que reduz a influência de valores extremos e favorece comparações entre modelos aplicados a séries com escalas diferentes.
+
+$$
+H = -\sum_{t=1}^{n}p_t\log(p_t), \quad p_t = \frac{|e_t|}{\sum_{j=1}^{n}|e_j|}
+$$
+
+A Entropia foi utilizada sobre a distribuição dos erros absolutos normalizados. Diferentemente das métricas anteriores, seu objetivo não é medir diretamente a magnitude do erro, mas avaliar como esses erros se distribuem ao longo do conjunto de teste. Valores mais elevados indicam erros mais dispersos, enquanto valores menores sugerem concentração dos erros em poucos instantes.
+
+Por fim, o teste de Diebold Mariano compara formalmente pares de previsões por meio da diferença entre suas perdas. A aplicação desse teste permite verificar se a diferença observada entre dois modelos possui evidência estatística ou se pode ser atribuída à variabilidade natural dos erros [@diebold1995].
+
+Considerando uma função de perda $L(\cdot)$ e os erros de previsão dos modelos $A$ e $B$, define-se o diferencial de perda como
+
+$$
+d_t = L(e_{A,t}) - L(e_{B,t})
+$$
+
+onde valores positivos indicam vantagem do modelo $B$ e valores negativos indicam vantagem do modelo $A$.
+
+As hipóteses avaliadas pelo teste são:
+
+$$
+\left\{
+\begin{array}{c}
+H_0: E(d_t) = 0 \\[6pt]
+\quad\text{vs} \\[6pt]
+H_1: E(d_t) \neq 0
+\end{array}
+\right.
+$$
+
+em que a hipótese nula afirma que os modelos possuem a mesma capacidade preditiva, enquanto a hipótese alternativa indica diferença estatisticamente significativa entre seus desempenhos.
+
+A estatística de teste é dada por
+
+$$
+DM = \frac{\bar d}{\sqrt{\widehat{Var}(\bar d)}}
+$$
+
+em que $\bar d$ representa a média amostral dos diferenciais de perda e $\widehat{Var}(\bar d)$ corresponde a uma estimativa da variância dessa média. Sob a hipótese nula e para amostras suficientemente grandes, a estatística segue aproximadamente uma distribuição normal padrão.
+
+
+
+# Materiais e Métodos
+
+O fluxo de processamento e avaliação foi executado no ambiente R a partir da IDE RStudio. Foram utilizados pacotes de leitura e manipulação de dados, como `readxl`, `readr`, `dplyr`, `tidyr`, `lubridate` e `arrow`; pacotes de modelagem e avaliação, como `forecast` e `Metrics`; e pacotes de apresentação dos resultados, como `ggplot2`, `patchwork`, `scales`, `shadowtext`, `openxlsx`, `knitr` e `kableExtra`.
+
+Na primeira série, os arquivos anuais de carga de energia foram lidos, convertidos para uma base diária e agregados por subsistema. O recorte usado na modelagem foi o subsistema Sudeste, pois ele concentra uma série longa, diária e com padrões sazonais visíveis. A base foi organizada com as colunas `data`, `subsistema` e `energia_MWmed`, e exportada em formato Parquet para manter padronização e leitura eficiente.
+
+Na segunda série, o arquivo bruto de crédito total foi lido a partir de um CSV separado por ponto e vírgula. A última linha, correspondente à fonte dos dados, foi removida. A coluna temporal foi convertida para data mensal, os nomes foram padronizados para `data` e `credito_total_milhoes`, e a base processada também foi exportada em Parquet. Como a série possui valores iniciais iguais a zero, a modelagem considerou apenas o trecho positivo, evitando distorções em métricas percentuais e no modelo multiplicativo.
+
+Em ambas as séries, a separação entre treino e teste respeitou a ordem temporal, procedimento recomendado em problemas de previsão para impedir que informações futuras influenciem o ajuste do modelo [@hyndman2018]. Os dados até 2020 foram usados para ajuste, enquanto o período de 2021 a 2025 foi reservado para avaliação. Na série de energia, essa regra resultou em aproximadamente $80{,}8\%$ das observações para treino e $19{,}2\%$ para teste. Na série de crédito total, após a remoção do trecho inicial com valores nulos para a modelagem, a proporção efetiva foi de aproximadamente $86{,}1\%$ para treino e $13{,}9\%$ para teste. A diferença entre as proporções ocorre porque as séries possuem frequências e extensões históricas distintas.
+
+Foram estimados cinco modelos: STLF, Holt, Holt com tendência amortecida, Holt Winters aditivo e Holt Winters multiplicativo. Na série de energia, a estrutura multissazonal foi representada por períodos $7$ e $365$. Na série de crédito, a frequência mensal foi representada por período $12$. Para os modelos em que previsões longas poderiam acumular desvio, adotou se a previsão um passo à frente com atualização progressiva do histórico observado.
+
+Os resultados foram armazenados em arquivos `.rds`, planilhas `.xlsx` e gráficos `.tiff`, separados nas pastas `outputs/serie1` e `outputs/serie2`. Essa divisão facilita a reprodução, a consulta das métricas e a inclusão dos resultados no relatório.
+
+# Série 1: Carga de Energia do Subsistema Sudeste
+
+O subsistema Sudeste é o ponto de controle utilizado para mensurar a adaptabilidade dos algoritmos sob um histórico maduro com evidências robustas de ciclo estacional atrelado a elevações graduais de nível basal da demanda.
+
+## Análise Descritiva
+
+A tabela a seguir resume as principais características numéricas da série usada na modelagem.
+
+```{r}
+#| label: tbl-descritiva-energia
+#| tbl-cap: "Resumo descritivo da série de carga de energia."
+
+desc_energia <- readxl::read_excel(file.path(dir_outputs, "tabela_descritiva.xlsx"))
+
+for (col in names(desc_energia)) {
+  if (is.numeric(desc_energia[[col]])) {
+    desc_energia[[col]] <- gsub("\\.", ",", sprintf("%.4f", desc_energia[[col]]))
+  }
+}
+
+tabela_padrao(desc_energia)
+```
+
+O resumo confirma que a série possui grande escala e variabilidade relevante, o que justifica avaliar os modelos por métricas absolutas e relativas. Como os valores estão em MWmed, erros pequenos em termos percentuais ainda podem representar diferenças expressivas em termos operacionais.
+
+```{r}
+#| label: fig-boxplot-mensal-energia
+#| fig-cap: "Distribuição mensal da carga de energia no subsistema Sudeste."
+#| column: page
+#| fig-width: 9
+#| fig-height: 4.5
+
+knitr::include_graphics(file.path(dir_outputs, "graficos", "g13_boxplot_mensal.tiff"))
+```
+
+O boxplot mensal evidencia que a distribuição da carga não é idêntica ao longo do ano. Essa variação reforça a presença de padrão sazonal anual, além das oscilações semanais observadas na série diária.
+
+## Evolução e Separação de Dados
+
+A divisão das bases pode ser observada abaixo.
+
+```{r}
+#| label: fig-serie-completa
+#| fig-cap: "Carga de Energia: Separação em conjuntos de Treino e Teste temporal."
+#| column: page
+#| fig-width: 9
+#| fig-height: 5
+
+df_serie_completa <- bind_rows(
+  data.frame(Ano = datas_treino, energia = as.numeric(ts_treino_multi), periodo = "Treino"),
+  data.frame(Ano = datas_teste,  energia = y_teste_real, periodo = "Teste")
+)
+
+ggplot(df_serie_completa, aes(x = Ano, y = energia, color = periodo)) +
+  geom_line(linewidth = 0.45) +
+  scale_color_manual(values = c("Treino" = "gray", "Teste" = "royalblue"), name = NULL) +
+  scale_x_date(breaks = seq(as.Date("2000-01-01"), as.Date("2025-12-31"), by = "5 years"), date_labels = "%Y") +
+  labs(x = "Ano", y = "Energia (MWmed)") +
+  meu_tema(estilo = 2, fonte = "LM Sans") +
+  theme(legend.position = "bottom")
+```
+
+O gráfico evidencia a extensão histórica da série e a separação temporal usada na avaliação. A região de treino concentra o aprendizado do padrão diário, enquanto o período de teste permite observar se o modelo consegue acompanhar anos recentes sem receber informação futura. A amplitude da carga varia ao longo do tempo, mas os movimentos de curto prazo permanecem visíveis, reforçando a necessidade de modelos capazes de lidar com repetição semanal e variação anual.
+
+```{r}
+#| label: fig-recorte-energia
+#| fig-cap: "Recorte anual da carga de energia em 2024."
+#| column: page
+#| fig-width: 9
+#| fig-height: 4.2
+
+knitr::include_graphics(file.path(dir_outputs, "graficos", "g14_recorte_um_ano.tiff"))
+```
+
+O recorte de um ano deixa mais visível a oscilação de curto prazo, que fica comprimida no gráfico completo. Esse padrão é importante porque modelos de tendência simples tendem a suavizar essas variações e perder aderência nos picos e vales.
+
+## Comparação Gráfica dos Modelos
+
+Cada um dos métodos iterou os registros do horizonte em teste para formar a respectiva curva preditiva. As abas ilustram o comportamento projetado perante os cenários.
+
+::: panel-tabset
+
+### STLF
+```{r}
+#| label: fig-real-prev-stlf
+#| fig-cap: "Estimativa baseada na Decomposição STLF cruzada com os dados registrados."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev("STLF", prev_stlf, cores_modelos["STLF"])
+```
+
+### Holt
+```{r}
+#| label: fig-real-prev-holt
+#| fig-cap: "Desempenho da regressão de Holt frente aos dados registrados."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev("Holt", prev_holt, cores_modelos["Holt"])
+```
+
+### Holt Amortecido
+```{r}
+#| label: fig-real-prev-holt-damped
+#| fig-cap: "Traçado de Holt com restrição exponencial frente aos dados de teste."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev("Holt-Damped", prev_holt_damped, cores_modelos["Holt-Damped"])
+```
+
+### HW Aditivo
+```{r}
+#| label: fig-real-prev-hwadd
+#| fig-cap: "Projeções sob controle aditivo via Holt Winters de triplo parâmetro."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev("HW-Aditivo", prev_hw_aditivo, cores_modelos["HW-Aditivo"])
+```
+
+### HW Multiplicativo
+```{r}
+#| label: fig-real-prev-hwmult
+#| fig-cap: "Projeções baseadas no método de Holt Winters Multiplicativo."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev("HW-Multiplicativo", prev_hw_mult, cores_modelos["HW-Multiplicativo"])
+```
+:::
+
+A avaliação visual expõe a dificuldade dos métodos essencialmente tendenciais em seguir quedas e recuperações associadas ao calendário. Holt e Holt com tendência amortecida acompanham o nível geral, mas tendem a suavizar demais os vales e picos. STLF e Holt Winters preservam melhor o desenho sazonal, pois incorporam a repetição temporal do consumo e atualizam a previsão de forma mais aderente ao comportamento recente.
+
+## Métricas Preditivas e Resíduos
+
+Uma observação fundamentada se baseia no reflexo dos indicadores globais apurados no segmento de validação.
+
+```{r}
+#| label: tbl-metricas-modelos
+#| tbl-cap: "Síntese dos coeficientes de desempenho aferidos após as estimações um passo à frente."
+#| column: page
+
+metricas_relatorio <- c("Modelo", "RMSE", "MAE", "MAPE", "sMAPE",
+                        "MASE", "Theil_U", "UMBRAE", "Entropia")
+
+df_metricas_export <- readxl::read_excel(file.path(dir_outputs, "metricas_modelos.xlsx")) |>
+  select(all_of(metricas_relatorio)) |>
+  arrange(RMSE)
+
+# Converter MAPE e sMAPE para porcentagem com 2 casas
+cols_pct <- intersect(c("MAPE", "sMAPE"), names(df_metricas_export))
+for (col in cols_pct) {
+  df_metricas_export[[col]] <- gsub("\\.", ",", sprintf("%.2f%%", df_metricas_export[[col]] * 100))
+}
+
+# Formatar demais numéricas com 4 casas decimais
+cols_num <- setdiff(names(df_metricas_export), c("Modelo", cols_pct))
+for (col in cols_num) {
+  if (is.numeric(df_metricas_export[[col]])) {
+    df_metricas_export[[col]] <- gsub("\\.", ",", sprintf("%.4f", df_metricas_export[[col]]))
+  }
+}
+
+# Renomear cabeçalhos
+names(df_metricas_export)[names(df_metricas_export) == "Theil_U"] <- "Theil-U"
+
+tabela_padrao(df_metricas_export)
+```
+
+O panorama visual abaixo consolida os três modelos de melhor desempenho global, organizados por critério de avaliação. As escalas independentes de cada painel permitem a comparação justa entre métricas de naturezas distintas.
+
+```{r}
+#| label: fig-top3-metricas
+#| fig-cap: "Comparativo dos três melhores modelos agrupados por métrica de desempenho."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+metricas_plot <- c("RMSE", "MAE", "MAPE", "sMAPE")
+
+df_top3 <- as.data.frame(tabela_metricas) |>
+  rownames_to_column("Modelo") |>
+  filter(Modelo %in% nomes_modelos) |>
+  arrange(RMSE) |>
+  slice_head(n = 3) |>
+  select(Modelo, all_of(metricas_plot)) |>
+  pivot_longer(-Modelo, names_to = "Metrica", values_to = "valor") |>
+  mutate(
+    Metrica = factor(Metrica, levels = metricas_plot, labels = c("RMSE", "MAE", "MAPE", "sMAPE")),
+    Modelo = factor(Modelo, levels = unique(Modelo))
+  )
+
+cores_top3 <- cores_modelos[levels(df_top3$Modelo)]
+
+ggplot(df_top3, aes(x = Modelo, y = valor, fill = Modelo)) +
+  geom_col(width = 0.65) +
+  geom_text(aes(label = ifelse(Metrica %in% c("MAPE", "sMAPE"), sprintf("%.2f%%", valor * 100), sprintf("%.1f", valor))),
+            hjust = -0.1, size = 3.5) +
+  facet_wrap(~ Metrica, scales = "free_x", nrow = 2) +
+  coord_flip(clip = "off") +
+  scale_fill_manual(values = cores_top3) +
+  labs(x = NULL, y = NULL, fill = NULL) +
+  meu_tema() +
+  theme(
+    legend.position = "bottom",
+    axis.text.y = element_text(face = "bold"),
+    axis.ticks.y = element_blank(),
+    strip.text = element_text(face = "bold", size = 12)
+  )
+```
+
+Os indicadores reforçam a leitura visual. Os modelos que incorporam sazonalidade produzem erros muito menores do que as alternativas baseadas apenas em tendência. O conjunto RMSE, MAE, MAPE e sMAPE mostra tanto a magnitude absoluta quanto o erro relativo, enquanto MASE, Theil U e UMBRAE confirmam que os melhores modelos superam uma referência ingênua de previsão. A Entropia complementa a análise ao mostrar como os erros se distribuem ao longo do período de teste.
+
+As distribuições em torno dos resíduos também auxiliam a classificar a modelagem. Algoritmos bem dimensionados geram frequências gaussianas centradas em zero de baixíssima dispersão para as extremidades. O mapeamento ilustrativo abaixo consolida as curvas para verificação visual das pontas.
+
+::: panel-tabset
+
+```{r, include=FALSE}
+plot_residuos <- function(mod) {
+  df_mod <- df_res |> filter(Modelo == mod)
+
+  ggplot(df_mod, aes(x = residuo)) +
+    geom_histogram(
+      aes(y = after_stat(density)),
+      bins = 20,
+      alpha = 0.4,
+      fill = cores_modelos[mod],
+      color = lighten(cores_modelos[mod], amount = 0.20),
+      linewidth = 0.35,
+      position = "identity"
+    ) +
+    geom_density(
+      linewidth = 0.8,
+      color = cores_modelos[mod],
+      alpha = 0
+    ) +
+    geom_vline(
+      xintercept = 0,
+      linetype = "dashed",
+      color = "black",
+      linewidth = 0.7
+    ) +
+    labs(
+      x = "Resíduo (MWmed)",
+      y = "Densidade"
+    ) +
+    meu_tema() +
+    theme(
+      legend.position = "none"
+    )
+}
+
+```
+
+### STLF
+```{r}
+#| label: fig-residuos-stlf
+#| fig-cap: "Comportamento de dispersão dos erros via STLF."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos("STLF")
+```
+
+### Holt
+```{r}
+#| label: fig-residuos-holt
+#| fig-cap: "Distribuição de variância resultante em algoritmos puros de Holt."
+#| column: page
+plot_residuos("Holt")
+```
+
+### Holt Amortecido
+```{r}
+#| label: fig-residuos-holt-damped
+#| fig-cap: "Erro acumulado para estimativas de Holt-Damped."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos("Holt-Damped")
+```
+
+### HW Aditivo
+```{r}
+#| label: fig-residuos-hw-aditivo
+#| fig-cap: "Dispersão do sinal de erro no Holt Winters de escala aditiva."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos("HW-Aditivo")
+```
+
+### HW Multiplicativo
+```{r}
+#| label: fig-residuos-hw-multiplicativo
+#| fig-cap: "Assimetria controlada observada nos resíduos de modelo Multiplicativo."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos("HW-Multiplicativo")
+```
+
+:::
+
+## Diagnóstico do Melhor Modelo
+
+Além da distribuição dos resíduos, avaliou se o comportamento temporal dos erros do modelo com menor RMSE. Esse diagnóstico ajuda a verificar se ainda existe estrutura não capturada pelo modelo.
+
+```{r}
+#| label: fig-residuos-melhor-energia
+#| fig-cap: "Resíduos ao longo do tempo para o melhor modelo da série de energia."
+#| column: page
+#| fig-width: 9
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs, "graficos", "g15_residuos_melhor_modelo.tiff"))
+```
+
+```{r}
+#| label: fig-acf-residuos-energia
+#| fig-cap: "Função de autocorrelação dos resíduos do melhor modelo da série de energia."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs, "graficos", "g16_acf_residuos_melhor_modelo.tiff"))
+```
+
+```{r}
+#| label: fig-ljung-energia
+#| fig-cap: "P-valores do teste de Ljung Box por defasagem na série de energia."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs, "graficos", "g17_ljung_box_melhor_modelo.tiff"))
+```
+
+O teste de Ljung Box complementa a ACF ao testar se os resíduos ainda apresentam autocorrelação conjunta até determinada defasagem. Quando os p-valores ficam abaixo de 5 por cento, há indício de dependência residual. Nesse caso, o resultado deve ser lido como sinal de que, mesmo com bom desempenho preditivo, parte da estrutura temporal ainda pode permanecer nos erros.
+
+```{r}
+#| label: fig-ganho-erro-energia
+#| fig-cap: "Erro médio mensal dos modelos avaliados na série de energia."
+#| column: page
+#| fig-width: 9
+#| fig-height: 4.5
+
+knitr::include_graphics(file.path(dir_outputs, "graficos", "g18_ganho_erro_mensal.tiff"))
+```
+
+O gráfico mensal compara o erro absoluto médio dos cinco modelos avaliados. Essa forma de visualização deixa mais evidente quais métodos apresentam erros sistematicamente maiores e em quais meses os modelos sazonais se aproximam ou se afastam entre si. A linha destacada corresponde ao modelo com menor RMSE global.
+
+## Avaliação Comparativa: Teste de Diebold Mariano
+
+O Teste de Diebold Mariano atua sobrepondo os pares para determinar em qual patamar de significância é lícito afirmar a sobreposição em capacidade previsional perante o ruído esperado na série. 
+
+```{r}
+#| label: tbl-diebold-mariano
+#| tbl-cap: "Apuração formal da inferência no teste inter pares descartando predições correlatas e dependência cruzada."
+df_dm_export <- readxl::read_excel(file.path(dir_outputs, "diebold_mariano.xlsx"))
+
+# Excluindo a coluna Significativo, pois o P-valor já atesta a inferência técnica.
+df_dm_export <- df_dm_export |> dplyr::select(-Significativo)
+tabela_padrao(df_dm_export)
+```
+
+Modelagens de extração sazonal rígida e componentes aditivos demonstraram grande compatibilidade e sobreposição expressiva sobre os demais perfis de abordagem pura quando aplicadas a esse tipo de sinal elétrico.
+
+# Série 2: Saldo da Carteira de Crédito Total
+
+A segunda série analisada corresponde ao saldo mensal da carteira de crédito total, em milhões de reais. Diferente da carga de energia, essa série possui frequência mensal e apresenta uma trajetória fortemente associada à expansão do nível ao longo do tempo. A sazonalidade anual pode existir, mas o elemento dominante é a tendência de crescimento, o que torna a comparação entre modelos útil para verificar se métodos sazonais ainda trazem ganho diante de uma série econômica menos marcada por ciclos curtos.
+
+```{r, include=FALSE}
+arquivo_rds_credito <- file.path(dir_outputs_serie2, "modelos_series_temporais.rds")
+res_credito <- readRDS(arquivo_rds_credito)
+
+dados_sub_credito        <- res_credito$dados_sub
+dados_treino_credito     <- res_credito$dados_treino
+dados_teste_credito      <- res_credito$dados_teste
+ts_treino_credito        <- res_credito$ts_treino_multi
+y_teste_credito          <- res_credito$y_teste_real
+tabela_metricas_credito  <- res_credito$tabela_metricas
+tabela_dm_credito        <- res_credito$tabela_dm
+
+prev_stlf_credito        <- res_credito$prev_stlf
+prev_holt_credito        <- res_credito$prev_holt
+prev_holt_damped_credito <- res_credito$prev_holt_damped
+prev_hw_aditivo_credito  <- res_credito$prev_hw_aditivo
+prev_hw_mult_credito     <- res_credito$prev_hw_mult
+
+datas_treino_credito <- dados_treino_credito$data
+datas_teste_credito  <- dados_teste_credito$data
+
+nomes_modelos_credito <- c("STLF", "Holt", "Holt-Damped", "HW-Aditivo", "HW-Multiplicativo")
+cores_modelos_credito <- cores_modelos
+
+plot_real_vs_prev_credito <- function(modelo_nome, prev_vec, cor) {
+  data.frame(data = datas_teste_credito, real = y_teste_credito, previsto = prev_vec) |>
+    ggplot(aes(x = data)) +
+    geom_line(aes(y = real), color = "gray", linewidth = 0.5, alpha = 1) +
+    geom_line(aes(y = previsto), color = cor, linewidth = 0.6, alpha = 1) +
+    scale_x_date(breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"), date_labels = "%Y") +
+    labs(x = "Período", y = "Crédito total (R$ milhões)") +
+    meu_tema(estilo = 2, fonte = "LM Sans")
+}
+
+df_res_credito <- data.frame(
+  data                = datas_teste_credito,
+  STLF                = y_teste_credito - prev_stlf_credito,
+  Holt                = y_teste_credito - prev_holt_credito,
+  `Holt-Damped`       = y_teste_credito - prev_holt_damped_credito,
+  `HW-Aditivo`        = y_teste_credito - prev_hw_aditivo_credito,
+  `HW-Multiplicativo` = y_teste_credito - prev_hw_mult_credito,
+  check.names = FALSE
+) |>
+  pivot_longer(-data, names_to = "Modelo", values_to = "residuo") |>
+  mutate(Modelo = factor(Modelo, levels = nomes_modelos_credito))
+
+plot_residuos_credito <- function(mod) {
+  df_mod <- df_res_credito |> filter(Modelo == mod)
+
+  ggplot(df_mod, aes(x = residuo)) +
+    geom_histogram(
+      aes(y = after_stat(density)),
+      bins = 18,
+      alpha = 0.4,
+      fill = cores_modelos_credito[mod],
+      color = lighten(cores_modelos_credito[mod], amount = 0.20),
+      linewidth = 0.35,
+      position = "identity"
+    ) +
+    geom_density(
+      linewidth = 0.8,
+      color = cores_modelos_credito[mod],
+      alpha = 0
+    ) +
+    geom_vline(
+      xintercept = 0,
+      linetype = "dashed",
+      color = "black",
+      linewidth = 0.7
+    ) +
+    labs(
+      x = "Resíduo (R$ milhões)",
+      y = "Densidade"
+    ) +
+    meu_tema() +
+    theme(legend.position = "none")
+}
+```
+
+## Análise Descritiva
+
+A tabela a seguir resume a série mensal de crédito total usada na etapa de modelagem.
+
+```{r}
+#| label: tbl-descritiva-credito
+#| tbl-cap: "Resumo descritivo da série de crédito total."
+
+desc_credito <- readxl::read_excel(file.path(dir_outputs_serie2, "tabela_descritiva.xlsx"))
+
+for (col in names(desc_credito)) {
+  if (is.numeric(desc_credito[[col]])) {
+    desc_credito[[col]] <- gsub("\\.", ",", sprintf("%.4f", desc_credito[[col]]))
+  }
+}
+
+tabela_padrao(desc_credito)
+```
+
+O resumo indica uma série de grande amplitude, com forte crescimento entre o início e o fim do período. Essa característica torna a escala dos erros absolutos elevada, mesmo quando os erros percentuais permanecem baixos.
+
+```{r}
+#| label: fig-boxplot-credito
+#| fig-cap: "Distribuição do crédito total por década."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+knitr::include_graphics(file.path(dir_outputs_serie2, "graficos", "g13_boxplot_descritivo.tiff"))
+```
+
+O boxplot por década resume a mudança de nível da série ao longo do tempo. A elevação das caixas nas décadas mais recentes mostra que a principal característica do crédito total é a tendência de crescimento persistente.
+
+## Evolução e Separação de Dados
+
+A série processada inicia em janeiro de 1990 para fins de modelagem, pois os meses anteriores apresentam valores iguais a zero. O período de treino vai até 2020, e o teste cobre os anos de 2021 a 2025.
+
+```{r}
+#| label: fig-serie-completa-credito
+#| fig-cap: "Crédito total: separação em conjuntos de treino e teste temporal."
+#| column: page
+#| fig-width: 9
+#| fig-height: 5
+
+df_serie_credito <- bind_rows(
+  data.frame(Ano = datas_treino_credito, credito = as.numeric(ts_treino_credito), periodo = "Treino"),
+  data.frame(Ano = datas_teste_credito,  credito = y_teste_credito, periodo = "Teste")
+)
+
+ggplot(df_serie_credito, aes(x = Ano, y = credito, color = periodo)) +
+  geom_line(linewidth = 0.45) +
+  scale_color_manual(values = c("Treino" = "gray", "Teste" = "royalblue"), name = NULL) +
+  scale_x_date(breaks = seq(as.Date("1990-01-01"), as.Date("2025-12-31"), by = "5 years"), date_labels = "%Y") +
+  labs(x = "Ano", y = "Crédito total (R$ milhões)") +
+  meu_tema(estilo = 2, fonte = "LM Sans") +
+  theme(legend.position = "bottom")
+```
+
+O comportamento da série mostra uma trajetória ascendente de longo prazo. O teste concentra anos recentes, nos quais o nível do crédito é muito superior ao observado no início do histórico. Essa característica torna a avaliação exigente, pois pequenos desvios percentuais representam erros absolutos elevados em milhões de reais.
+
+```{r}
+#| label: fig-recorte-credito
+#| fig-cap: "Recorte anual do crédito total em 2025."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs_serie2, "graficos", "g14_recorte_um_ano.tiff"))
+```
+
+O recorte anual evidencia a evolução mensal recente da carteira de crédito. Como a série é mensal, esse tipo de gráfico ajuda a observar a continuidade do crescimento sem comprimir a leitura dos pontos em uma série histórica longa.
+
+## Comparação Gráfica dos Modelos
+
+As previsões abaixo mostram como cada modelo acompanha o período reservado para teste.
+
+::: panel-tabset
+
+### STLF
+```{r}
+#| label: fig-real-prev-stlf-credito
+#| fig-cap: "Estimativa STLF para o saldo da carteira de crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev_credito("STLF", prev_stlf_credito, cores_modelos_credito["STLF"])
+```
+
+### Holt
+```{r}
+#| label: fig-real-prev-holt-credito
+#| fig-cap: "Desempenho do método de Holt na série de crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev_credito("Holt", prev_holt_credito, cores_modelos_credito["Holt"])
+```
+
+### Holt Amortecido
+```{r}
+#| label: fig-real-prev-holt-damped-credito
+#| fig-cap: "Desempenho do método de Holt com tendência amortecida."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev_credito("Holt-Damped", prev_holt_damped_credito, cores_modelos_credito["Holt-Damped"])
+```
+
+### HW Aditivo
+```{r}
+#| label: fig-real-prev-hwadd-credito
+#| fig-cap: "Projeções do modelo Holt Winters aditivo para crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev_credito("HW-Aditivo", prev_hw_aditivo_credito, cores_modelos_credito["HW-Aditivo"])
+```
+
+### HW Multiplicativo
+```{r}
+#| label: fig-real-prev-hwmult-credito
+#| fig-cap: "Projeções do modelo Holt Winters multiplicativo para crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4.5
+
+plot_real_vs_prev_credito("HW-Multiplicativo", prev_hw_mult_credito, cores_modelos_credito["HW-Multiplicativo"])
+```
+:::
+
+Na série de crédito, os métodos com componente sazonal acompanharam melhor o movimento observado no teste. Holt e Holt com tendência amortecida preservam a direção geral, mas perdem aderência quando a trajetória recente acelera. STLF e Holt Winters ficam visualmente mais próximos da linha real, indicando que a atualização um passo à frente e a componente periódica mensal ajudam mesmo em uma série dominada por tendência.
+
+## Métricas Preditivas e Resíduos
+
+```{r}
+#| label: tbl-metricas-modelos-credito
+#| tbl-cap: "Síntese das métricas de desempenho para a série de crédito total."
+#| column: page
+
+df_metricas_credito <- readxl::read_excel(file.path(dir_outputs_serie2, "metricas_modelos.xlsx")) |>
+  select(all_of(metricas_relatorio)) |>
+  arrange(RMSE)
+
+cols_pct_credito <- intersect(c("MAPE", "sMAPE"), names(df_metricas_credito))
+for (col in cols_pct_credito) {
+  df_metricas_credito[[col]] <- gsub("\\.", ",", sprintf("%.2f%%", df_metricas_credito[[col]] * 100))
+}
+
+cols_num_credito <- setdiff(names(df_metricas_credito), c("Modelo", cols_pct_credito))
+for (col in cols_num_credito) {
+  if (is.numeric(df_metricas_credito[[col]])) {
+    df_metricas_credito[[col]] <- gsub("\\.", ",", sprintf("%.4f", df_metricas_credito[[col]]))
+  }
+}
+
+names(df_metricas_credito)[names(df_metricas_credito) == "Theil_U"] <- "Theil-U"
+
+tabela_padrao(df_metricas_credito)
+```
+
+Os resultados indicam vantagem dos modelos que representam a estrutura mensal da série. O Holt Winters aditivo apresentou o menor RMSE, enquanto o STLF apresentou os menores valores de MAE e MAPE. Isso sugere que o modelo aditivo reduziu melhor os erros grandes, ao passo que o STLF manteve menor erro médio e menor distorção percentual. Holt e Holt com tendência amortecida ficaram atrás nas principais métricas, o que mostra que a tendência sozinha não foi suficiente para acompanhar o período recente.
+
+```{r}
+#| label: fig-top3-metricas-credito
+#| fig-cap: "Comparativo dos três melhores modelos da série de crédito total."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+df_top3_credito <- as.data.frame(tabela_metricas_credito) |>
+  rownames_to_column("Modelo") |>
+  filter(Modelo %in% nomes_modelos_credito) |>
+  arrange(RMSE) |>
+  slice_head(n = 3) |>
+  select(Modelo, all_of(metricas_plot)) |>
+  pivot_longer(-Modelo, names_to = "Metrica", values_to = "valor") |>
+  mutate(
+    Metrica = factor(Metrica, levels = metricas_plot, labels = c("RMSE", "MAE", "MAPE", "sMAPE")),
+    Modelo = factor(Modelo, levels = unique(Modelo))
+  )
+
+cores_top3_credito <- cores_modelos_credito[levels(df_top3_credito$Modelo)]
+
+ggplot(df_top3_credito, aes(x = Modelo, y = valor, fill = Modelo)) +
+  geom_col(width = 0.65) +
+  geom_text(aes(label = ifelse(Metrica %in% c("MAPE", "sMAPE"), sprintf("%.2f%%", valor * 100), sprintf("%.1f", valor))),
+            hjust = -0.1, size = 3.5) +
+  facet_wrap(~ Metrica, scales = "free_x", nrow = 2) +
+  coord_flip(clip = "off") +
+  scale_fill_manual(values = cores_top3_credito) +
+  labs(x = NULL, y = NULL, fill = NULL) +
+  meu_tema() +
+  theme(
+    legend.position = "bottom",
+    axis.text.y = element_text(face = "bold"),
+    axis.ticks.y = element_blank(),
+    strip.text = element_text(face = "bold", size = 12)
+  )
+```
+
+O gráfico resume o equilíbrio entre os três modelos mais competitivos. A diferença entre STLF, Holt Winters aditivo e Holt Winters multiplicativo é pequena nas medidas percentuais, mas o Holt Winters aditivo se destaca em RMSE. Assim, a escolha do melhor modelo depende do critério de decisão: minimizar grandes erros favorece o aditivo, enquanto reduzir o erro médio favorece STLF.
+
+::: panel-tabset
+
+### STLF
+```{r}
+#| label: fig-residuos-stlf-credito
+#| fig-cap: "Distribuição dos resíduos do modelo STLF na série de crédito total."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos_credito("STLF")
+```
+
+### Holt
+```{r}
+#| label: fig-residuos-holt-credito
+#| fig-cap: "Distribuição dos resíduos do método de Holt na série de crédito total."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos_credito("Holt")
+```
+
+### Holt Amortecido
+```{r}
+#| label: fig-residuos-holt-damped-credito
+#| fig-cap: "Distribuição dos resíduos do método de Holt com tendência amortecida."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos_credito("Holt-Damped")
+```
+
+### HW Aditivo
+```{r}
+#| label: fig-residuos-hw-aditivo-credito
+#| fig-cap: "Distribuição dos resíduos do Holt Winters aditivo."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos_credito("HW-Aditivo")
+```
+
+### HW Multiplicativo
+```{r}
+#| label: fig-residuos-hw-multiplicativo-credito
+#| fig-cap: "Distribuição dos resíduos do Holt Winters multiplicativo."
+#| fig-width: 5
+#| fig-height: 4
+plot_residuos_credito("HW-Multiplicativo")
+```
+
+:::
+
+As distribuições dos resíduos mostram maior concentração em torno de zero para os modelos que apresentaram melhor desempenho nas métricas. Nos modelos de Holt, a dispersão é maior, coerente com os erros absolutos elevados observados na tabela. Isso reforça que o ajuste de nível e tendência, isoladamente, foi insuficiente para capturar a dinâmica recente do crédito.
+
+## Diagnóstico do Melhor Modelo
+
+O diagnóstico residual da série de crédito foi feito para o modelo com menor RMSE. A análise observa a evolução temporal dos erros, sua autocorrelação e o comportamento dos p-valores no teste de Ljung Box.
+
+```{r}
+#| label: fig-residuos-melhor-credito
+#| fig-cap: "Resíduos ao longo do tempo para o melhor modelo da série de crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs_serie2, "graficos", "g15_residuos_melhor_modelo.tiff"))
+```
+
+```{r}
+#| label: fig-acf-residuos-credito
+#| fig-cap: "Função de autocorrelação dos resíduos do melhor modelo da série de crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs_serie2, "graficos", "g16_acf_residuos_melhor_modelo.tiff"))
+```
+
+```{r}
+#| label: fig-ljung-credito
+#| fig-cap: "P-valores do teste de Ljung Box por defasagem na série de crédito total."
+#| column: page
+#| fig-width: 8
+#| fig-height: 4
+
+knitr::include_graphics(file.path(dir_outputs_serie2, "graficos", "g17_ljung_box_melhor_modelo.tiff"))
+```
+
+Se os p-valores permanecem acima de 5 por cento, não há evidência forte de autocorrelação residual até as defasagens avaliadas. Quando caem abaixo desse limite, o resultado sugere que ainda existe padrão temporal nos erros e que o modelo pode ser melhorado com uma estrutura adicional.
+
+```{r}
+#| label: fig-ganho-erro-credito
+#| fig-cap: "Erro médio mensal dos modelos avaliados na série de crédito total."
+#| column: page
+#| fig-width: 9
+#| fig-height: 4.5
+
+knitr::include_graphics(file.path(dir_outputs_serie2, "graficos", "g18_ganho_erro_mensal.tiff"))
+```
+
+O gráfico mensal compara todos os modelos usados na série de crédito. A vantagem dessa leitura é mostrar diretamente a distância entre os métodos de tendência e os modelos com componente sazonal, além de indicar se algum mês concentra maior dificuldade preditiva.
+
+## Avaliação Comparativa: Teste de Diebold Mariano
+
+```{r}
+#| label: tbl-diebold-mariano-credito
+#| tbl-cap: "Teste de Diebold Mariano para a série de crédito total."
+
+df_dm_credito <- readxl::read_excel(file.path(dir_outputs_serie2, "diebold_mariano.xlsx")) |>
+  dplyr::select(-Significativo)
+
+tabela_padrao(df_dm_credito)
+```
+
+O teste de Diebold Mariano confirma diferença estatística entre os modelos sazonais e os métodos baseados apenas em tendência em vários pares de comparação. Por outro lado, as diferenças entre STLF, Holt Winters aditivo e Holt Winters multiplicativo não se mostraram significativas em alguns pares, indicando desempenho muito próximo entre os modelos mais fortes para essa série.
+
+# Conclusões
+
+As duas aplicações mostram que a estrutura temporal da série deve orientar a escolha do modelo. Na carga de energia, a presença de sazonalidade semanal e anual torna indispensável o uso de métodos capazes de decompor ou representar ciclos recorrentes. Modelos puramente tendenciais acompanham o nível geral, mas perdem aderência diante dos vales e picos do calendário diário.
+
+Na série de crédito total, a tendência de crescimento é o elemento dominante, mas os modelos com componente sazonal mensal ainda apresentaram desempenho superior aos métodos de tendência simples. O Holt Winters aditivo reduziu melhor os erros grandes, enquanto o STLF teve destaque em métricas médias e percentuais. Esse resultado mostra que mesmo séries econômicas com forte tendência podem se beneficiar de atualização um passo à frente e de alguma estrutura periódica.
+
+De modo geral, RMSE, MAE, MAPE, sMAPE, MASE, Theil U, UMBRAE e Entropia ofereceram leituras complementares. As métricas absolutas indicaram magnitude do erro; as percentuais facilitaram comparação relativa; as métricas escaladas avaliaram ganho frente a referências simples; e a Entropia ajudou a observar a distribuição dos erros no tempo. O teste de Diebold Mariano complementou essa análise ao verificar quando diferenças entre modelos eram estatisticamente sustentadas.
+
+Assim, o estudo reforça que a previsão de séries temporais não deve se apoiar em uma única métrica ou em um único tipo de modelo. A combinação entre diagnóstico visual, validação temporal, atualização um passo à frente e análise por múltiplas métricas produz uma avaliação mais consistente para séries com padrões sazonais complexos e para séries econômicas com crescimento persistente.
+
+# Referências
+
+::: {#refs}
+:::

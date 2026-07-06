@@ -1,0 +1,124 @@
+<div
+  class="global-logo"
+  style="
+    position: absolute;
+    top: 1.5rem;
+    right: 2rem;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    pointer-events: none;
+  "
+>
+  <img src="uepb.png" style="height: 2.8rem; width: auto" alt="UEPB" />
+  <div style="width: 2px; height: 2.5rem; background: #0f172a"></div>
+  <div
+    style="
+      font-family: &quot;Montserrat&quot;, sans-serif;
+      line-height: 1.2;
+      text-transform: uppercase;
+    "
+  >
+    <span
+      style="
+        font-size: 1.1rem;
+        font-weight: 800;
+        color: #0f172a;
+        display: block;
+      "
+      >UEPB</span
+    >
+    <span
+      style="
+        font-size: 0.4rem;
+        font-weight: 600;
+        color: #64748b;
+        letter-spacing: 0.1em;
+        display: block;
+        margin-top: 0.1rem;
+      "
+      >UNIVERSIDADE ESTADUAL<br />DA PARAÍBA</span
+    >
+  </div>
+</div>
+
+<div
+  class="global-footer"
+  style="
+    position: absolute;
+    bottom: 2rem;
+    left: 2.5rem;
+    z-index: 1000;
+    font-family: &quot;Montserrat&quot;, sans-serif;
+    font-size: 0.45rem;
+    font-weight: 700;
+    color: #2563eb;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    pointer-events: none;
+  "
+>
+  Séries Temporais
+</div>
+
+<style>
+  /* Esconde logo e footer globais no slide de capa */
+  .reveal .slides section.title-custom-slide .global-logo,
+  .reveal .slides section.title-custom-slide .global-footer,
+  .reveal .slides section.obrigado-slide .global-footer {
+    display: none !important;
+  }
+
+  /* Ajustes de padrao para os slides Quarto */
+  .reveal .slides section {
+    padding: 3rem 2.5rem 4rem 2.5rem !important; /* Espaço para a logo em cima e footer embaixo */
+    text-align: left;
+  }
+
+  .reveal h2 {
+    font-family: "Montserrat", sans-serif !important;
+    font-weight: 900 !important;
+    font-size: 2.2rem !important;
+    text-transform: uppercase !important;
+    color: #0f172a !important;
+    margin-bottom: 0.2rem !important;
+  }
+
+  .reveal h2::after {
+    content: "";
+    display: block;
+    width: 3rem;
+    height: 3px;
+    background: #2563eb;
+    margin-top: 0.2rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Tabelas esteticamente bonitas */
+  .reveal table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "Montserrat", sans-serif;
+    font-size: 0.55rem;
+    margin-bottom: 1rem;
+  }
+  .reveal table th {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 0.5rem;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.5rem;
+    border: none;
+  }
+  .reveal table td {
+    padding: 0.4rem 0.5rem;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+    color: #0f172a;
+  }
+  .reveal table tr:nth-child(even) td {
+    background: rgba(37, 99, 235, 0.04);
+  }
+</style>

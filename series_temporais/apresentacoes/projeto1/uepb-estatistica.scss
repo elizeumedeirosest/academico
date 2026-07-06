@@ -1,0 +1,1306 @@
+/*-- scss:defaults --*/
+$font-family-sans-serif: 'Barlow Condensed', 'Oswald', sans-serif;
+$font-family-monospace: 'JetBrains Mono', monospace;
+$presentation-font-size-root: 34px;
+$presentation-h1-font-size: 2.2em;
+$presentation-h2-font-size: 1.6em;
+$presentation-h3-font-size: 1.2em;
+$body-color: #1a1a2e;
+$background-color: #ffffff;
+$link-color: #2563eb;
+
+/*-- scss:rules --*/
+
+/* ─── Google Fonts ─── */
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=JetBrains+Mono&display=swap');
+
+/* ─── Paleta de Cores ─── */
+:root {
+  --uepb-blue:       #2563eb;
+  --uepb-dark-blue:  #1e3a8a;
+  --uepb-navy:       #000000;
+  --uepb-black:      #000000;
+  --uepb-gray:       #334155;
+  --uepb-light-gray: #94a3b8;
+  --uepb-bg:         #ffffff;
+  --uepb-white:      #ffffff;
+  --uepb-red:        #dc2626;
+  --slide-num-color: rgba(37, 99, 235, 0.12);
+}
+
+/* ─── Base do Slide ─── */
+.reveal {
+  font-family: 'Montserrat', sans-serif;
+  font-size: $presentation-font-size-root;
+  color: var(--uepb-navy);
+  background-color: var(--uepb-bg);
+}
+
+.reveal .slides {
+  text-align: justify;
+}
+
+.reveal .slides section {
+  background-color: var(--uepb-bg);
+  padding: 2.5rem 3rem 3rem 3rem !important;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Garante que nenhum texto ultrapasse as margens */
+.reveal .slides section > * {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+/* ─── Numeração de Slide e Progresso ─── */
+.reveal .slide-number {
+  position: absolute !important;
+  bottom: 1.5rem !important;
+  right: 2rem !important;
+  font-family: 'Montserrat', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 1rem !important;
+  color: rgba(15, 23, 42, 0.4) !important;
+  background: transparent !important;
+  z-index: 20;
+  display: block !important;
+}
+
+.reveal .progress {
+  height: 6px !important;
+  bottom: 0 !important;
+  background: rgba(37, 99, 235, 0.1) !important;
+}
+.reveal .progress span {
+  background: var(--uepb-blue) !important;
+  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Número grande decorativo no canto (Oculto) */
+.slide-num-bg {
+  display: none !important;
+}
+
+/* ─── LOGO UEPB (canto superior esquerdo em todos os slides) ─── */
+.slide-logo {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  z-index: 10;
+}
+
+.slide-logo .logo-flame {
+  width: 2rem;
+  height: 2.2rem;
+}
+
+.slide-logo .logo-text {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 0.6rem;
+  color: var(--uepb-navy);
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.slide-logo .logo-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+/* ─── Footer rodapé em todos os slides ─── */
+.slide-footer-bar {
+  position: absolute;
+  bottom: 2rem;
+  left: 2rem;
+  right: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 0.4rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--uepb-gray);
+  z-index: 10;
+}
+
+.slide-footer-bar .footer-title {
+  color: var(--uepb-blue);
+  font-weight: 700;
+}
+
+.slide-footer-bar .footer-sep {
+  color: var(--uepb-light-gray);
+}
+
+/* ─── TÍTULO COM "A" ESPECIAL (triângulo/delta) ─── */
+/* 
+  A classe .titulo-estatistica aplica o "A" especial usando 
+  data-letter para substituir o "A" por um triângulo azul (Δ).
+  Use: <span class="titulo-estatistica">ESTAT&#916;STICA</span>
+  O Δ (U+0394) é o caractere delta / triângulo que imita o "A" do design original.
+*/
+
+.titulo-estatistica {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--uepb-navy);
+  line-height: 0.9;
+}
+
+/* Oculta logo global na capa */
+.title-custom-slide .global-logo {
+  display: none !important;
+}
+
+/* Configuração para as letras geométricas SVG injetadas via JS */
+.geom-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.geom-letter {
+  display: inline-block;
+  height: 0.72em;
+  width: auto;
+  vertical-align: baseline;
+  margin: 0 0.02em;
+}
+
+/* Os acentos SVG azuis criados via JS */
+.accent-overlay {
+  position: absolute;
+  top: -0.4em;
+  left: 0;
+  width: 100%;
+  height: 0.5em;
+  background-size: contain;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.accent-acute {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='30,80 60,20 80,20 50,80' fill='%232563eb'/%3E%3C/svg%3E");
+}
+.accent-tilde {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M15 60 Q35 30 50 55 T85 50' fill='none' stroke='%232563eb' stroke-width='15' stroke-linecap='round'/%3E%3C/svg%3E");
+  width: 120%; left: -10%;
+}
+.accent-circumflex {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,20 15,75 35,75 50,55 65,75 85,75' fill='%232563eb'/%3E%3C/svg%3E");
+}
+
+/* Classe para títulos de slide com "A" especial */
+.slide-title-delta {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+}
+
+.slide-title-delta .delta-a {
+  color: transparent !important;
+}
+
+/* ─── SLIDE 1 - CAPA ─── */
+.slide-capa {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--uepb-bg);
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 2.5rem;
+  overflow: hidden;
+}
+
+.capa-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 2rem;
+}
+
+.capa-logo-flame {
+  width: 3rem;
+}
+
+.capa-logo-divider {
+  width: 2px;
+  height: 3rem;
+  background: var(--uepb-navy);
+}
+
+.capa-logo-text {
+  font-family: 'Barlow Condensed', sans-serif;
+}
+
+.capa-logo-text .nome {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--uepb-navy);
+  display: block;
+}
+
+.capa-logo-text .sub {
+  font-size: 0.45rem;
+  letter-spacing: 0.15em;
+  color: var(--uepb-navy);
+  text-transform: uppercase;
+  display: block;
+  line-height: 1.4;
+}
+
+.capa-subtag {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.5rem;
+  letter-spacing: 0.25em;
+  color: var(--uepb-gray);
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.capa-subtag span {
+  margin: 0 0.3em;
+  color: var(--uepb-light-gray);
+}
+
+.capa-title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 5.5rem;
+  letter-spacing: -0.02em;
+  color: var(--uepb-navy);
+  line-height: 0.85;
+  margin: 0.3rem 0 0.8rem;
+  text-transform: uppercase;
+  max-width: 55%;
+}
+
+.capa-title .delta-a {
+  color: var(--uepb-blue);
+}
+
+.capa-desc {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+  margin-bottom: 1.8rem;
+  max-width: 50%;
+  line-height: 1.5;
+}
+
+.capa-desc .destaque {
+  color: var(--uepb-blue);
+  font-weight: 700;
+}
+
+.capa-features {
+  display: flex;
+  gap: 1.8rem;
+  margin-bottom: 2rem;
+}
+
+.capa-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.capa-feature-icon {
+  color: var(--uepb-blue);
+  font-size: 1.2rem;
+  margin-bottom: 0.2rem;
+}
+
+.capa-feature-title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+}
+
+.capa-feature-desc {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.45rem;
+  color: var(--uepb-gray);
+  line-height: 1.4;
+  max-width: 7rem;
+}
+
+.capa-student-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  border: 1.5px solid #d1d5db;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  max-width: 55%;
+  background: rgba(255,255,255,0.6);
+}
+
+.capa-student-bar .student-block {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.capa-student-bar .student-icon {
+  color: var(--uepb-gray);
+  font-size: 0.8rem;
+}
+
+.capa-student-bar .student-name {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 0.55rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+  display: block;
+}
+
+.capa-student-bar .student-course {
+  font-size: 0.4rem;
+  letter-spacing: 0.1em;
+  color: var(--uepb-gray);
+  text-transform: uppercase;
+  display: block;
+}
+
+.capa-student-bar .sep {
+  width: 1px;
+  height: 2rem;
+  background: #d1d5db;
+}
+
+.capa-student-bar .date-block {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  color: var(--uepb-gray);
+  text-transform: uppercase;
+}
+
+/* Decoração lateral direita da capa */
+.capa-deco-right {
+  position: absolute;
+  top: 0.5rem;
+  right: 1.5rem;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.4rem;
+  letter-spacing: 0.2em;
+  color: var(--uepb-gray);
+  text-transform: uppercase;
+  text-align: right;
+  z-index: 5;
+}
+
+.capa-deco-right::after {
+  content: '';
+  display: block;
+  width: 2px;
+  height: 3rem;
+  background: var(--uepb-blue);
+  margin-left: auto;
+  margin-top: 0.3rem;
+}
+
+.capa-deco-bottom-right {
+  position: absolute;
+  bottom: 2.5rem;
+  right: 2rem;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.38rem;
+  letter-spacing: 0.2em;
+  color: var(--uepb-gray);
+  text-transform: uppercase;
+  text-align: right;
+  z-index: 5;
+}
+
+.capa-deco-bottom-right::after {
+  content: '';
+  display: block;
+  width: 1.5rem;
+  height: 2px;
+  background: var(--uepb-blue);
+  margin-left: auto;
+  margin-top: 0.3rem;
+}
+
+/* Linha azul esquerda no card do estudante */
+.capa-student-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--uepb-blue);
+  border-radius: 3px 0 0 3px;
+}
+
+.capa-student-bar {
+  position: relative;
+}
+
+/* ─── SLIDE GENÉRICO - Layout Padrão ─── */
+.slide-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 1.8rem 2rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ─── Título do Slide ─── */
+.slide-heading {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--uepb-navy);
+  margin: 0 0 0.2rem;
+  line-height: 1;
+  position: relative;
+  z-index: 2;
+}
+
+.slide-heading .delta-a {
+  color: var(--uepb-blue);
+}
+
+.slide-heading-line {
+  width: 3rem;
+  height: 3px;
+  background: var(--uepb-blue);
+  margin-bottom: 0.8rem;
+}
+
+/* ─── SLIDE 2 - SUMÁRIO ─── */
+.sumario-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+}
+
+.sumario-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+}
+
+.sumario-list li .num {
+  font-weight: 700;
+  color: var(--uepb-blue);
+  font-size: 0.65rem;
+  min-width: 1.5rem;
+}
+
+.sumario-list li .item-text {
+  font-weight: 400;
+  border-bottom: 1px solid transparent;
+}
+
+/* ─── SLIDE 3 - TÓPICOS ─── */
+.topicos-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  flex: 1;
+  align-items: start;
+  padding-top: 0.5rem;
+}
+
+.topico-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.topico-card .num {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--uepb-blue);
+}
+
+.topico-card .icon {
+  font-size: 1.2rem;
+  color: var(--uepb-gray);
+  margin: 0.3rem 0;
+}
+
+.topico-card .title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+}
+
+.topico-card .desc {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.42rem;
+  color: var(--uepb-gray);
+  line-height: 1.5;
+}
+
+/* ─── SLIDE - DISCUSSÃO ─── */
+.discussao-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  flex: 1;
+  align-items: start;
+}
+
+.discussao-text p {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.5rem;
+  line-height: 1.7;
+  color: var(--uepb-navy);
+  margin-bottom: 0.8rem;
+}
+
+.discussao-bullets {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.discussao-bullets li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.45rem;
+  color: var(--uepb-navy);
+  line-height: 1.6;
+}
+
+.discussao-bullets li::before {
+  content: '›';
+  color: var(--uepb-blue);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: -0.05rem;
+}
+
+/* ─── SLIDE - EXEMPLO ─── */
+.exemplo-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 1.5rem;
+  flex: 1;
+  align-items: start;
+}
+
+.code-block {
+  background: #f8f9fa;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 0.7rem 0.8rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.38rem;
+  color: var(--uepb-navy);
+  line-height: 1.7;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.code-block .comment {
+  color: var(--uepb-light-gray);
+}
+
+.exemplo-caption {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.4rem;
+  color: var(--uepb-gray);
+  line-height: 1.5;
+  margin-top: 0.5rem;
+}
+
+.exemplo-intro {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.48rem;
+  color: var(--uepb-navy);
+  margin-bottom: 0.5rem;
+  line-height: 1.5;
+}
+
+/* ─── SLIDE - GRÁFICOS ─── */
+.graficos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  flex: 1;
+}
+
+.grafico-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.grafico-card .grafico-title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+}
+
+.grafico-placeholder {
+  flex: 1;
+  background: #f8f9fa;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 6rem;
+}
+
+.grafico-caption {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.38rem;
+  color: var(--uepb-gray);
+  line-height: 1.4;
+}
+
+/* ─── SLIDE - TABELAS ─── */
+.tabela-desc {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.42rem;
+  color: var(--uepb-gray);
+  margin-top: 0.4rem;
+  line-height: 1.5;
+  max-width: 13rem;
+}
+
+.slide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.42rem;
+}
+
+.slide-table th {
+  background: var(--uepb-navy);
+  color: var(--uepb-white);
+  padding: 0.25rem 0.4rem;
+  text-align: center;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  font-size: 0.4rem;
+}
+
+.slide-table td {
+  padding: 0.2rem 0.4rem;
+  text-align: center;
+  border-bottom: 1px solid #e2e8f0;
+  color: var(--uepb-navy);
+}
+
+.slide-table tr:nth-child(even) td {
+  background: rgba(37, 99, 235, 0.04);
+}
+
+.tabela-subtitle {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 0.48rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+  margin: 0.8rem 0 0.3rem;
+}
+
+.tabela-layout {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 1.5rem;
+  flex: 1;
+  align-items: start;
+}
+
+/* ─── SLIDE - CONCLUSÕES ─── */
+.conclusoes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  flex: 1;
+  align-items: start;
+  padding-top: 0.5rem;
+}
+
+.conclusao-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+}
+
+
+
+.conclusao-icon {
+  font-size: 0.9rem;
+  color: var(--uepb-gray);
+}
+
+.conclusao-text {
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.4rem;
+  color: var(--uepb-navy);
+  line-height: 1.5;
+}
+
+/* ─── SLIDE - OBRIGADO ─── */
+.obrigado-layout {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  gap: 0.5rem;
+}
+
+.obrigado-title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 4.5rem;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--uepb-navy);
+  line-height: 0.85;
+}
+
+.obrigado-title .delta-a {
+  color: var(--uepb-blue);
+}
+
+.obrigado-sub {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+  max-width: 60%;
+  line-height: 1.5;
+  margin: 0.5rem 0;
+}
+
+.obrigado-sub .destaque {
+  color: var(--uepb-blue);
+  font-weight: 700;
+}
+
+/* ─── OVERRIDES TOTAIS DA FONTE PARA MONTSERRAT ─── */
+body, h1, h2, h3, h4, h5, h6, p, div, span, a, li, td, th {
+  font-family: 'Montserrat', sans-serif !important;
+}
+.code-block, .code-block span, pre, code {
+  font-family: 'JetBrains Mono', monospace !important;
+}
+.MathJax, .MathJax_Display, .katex, .katex-display {
+  font-family: 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', serif !important;
+  font-size: 1.1em !important;
+}
+.delta-a {
+  font-family: 'Montserrat', sans-serif !important;
+}
+
+
+.obrigado-contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.8rem;
+}
+
+.obrigado-contact-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.45rem;
+  color: var(--uepb-gray);
+}
+
+.obrigado-contact-item .icon {
+  color: var(--uepb-blue);
+  font-size: 0.6rem;
+}
+
+.obrigado-date {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 0.55rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--uepb-navy);
+  margin-top: 1rem;
+}
+
+/* ─── SVG Artwork - Ondas e Partículas decorativas ─── */
+.deco-wave {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 55%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.deco-dots {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* ─── Elementos de marcadores no grid de gráficos ─── */
+.grafico-card canvas,
+.grafico-card svg {
+  width: 100% !important;
+  height: auto !important;
+}
+
+/* ─── Reveal overrides ─── */
+.reveal h1, .reveal h2, .reveal h3, .reveal h4 {
+  font-family: 'Barlow Condensed', sans-serif;
+  text-transform: none;
+  color: var(--uepb-navy);
+}
+
+.reveal p {
+  font-size: 1.15rem !important;
+  line-height: 1.7 !important;
+  text-align: justify !important;
+}
+
+.reveal ul, .reveal ol, .reveal li {
+  font-size: 1.15rem !important;
+  line-height: 1.7 !important;
+}
+
+.reveal code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85em;
+}
+
+/* ─── BLOCOS DE CÓDIGO ESTILO IDE ─── */
+.reveal pre {
+  background: transparent !important;
+  border-radius: 0 !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0.4rem 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  position: relative;
+  max-width: 100% !important;
+}
+
+/* Remove borda dupla do wrapper do Quarto */
+.reveal .cell {
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.reveal pre code {
+  background: transparent !important;
+  color: #000000 !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  line-height: 1.6 !important;
+  padding: 0 !important;
+  display: block !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Header do bloco de código (injetado via JS) */
+.code-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: #eef1f6;
+  border-bottom: 1px solid #e2e8f0;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.28rem;
+  color: #64748b;
+  letter-spacing: 0.05em;
+}
+
+.code-header-bar .code-lang-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(37, 99, 235, 0.12);
+  font-weight: 800;
+  font-size: 0.25rem;
+  color: #2563eb;
+}
+
+.code-header-bar .code-dots {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.code-header-bar .code-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.code-header-bar .code-dots span:nth-child(1) { background: #f38ba8; }
+.code-header-bar .code-dots span:nth-child(2) { background: #f9e2af; }
+.code-header-bar .code-dots span:nth-child(3) { background: #a6e3a1; }
+
+/* ─── PANEL-TABSET (Abas Código / Resultado) ─── */
+.reveal .panel-tabset .nav-tabs {
+  border-bottom: 1px solid #e2e8f0 !important;
+  gap: 0 !important;
+  margin-bottom: 0.3rem !important;
+}
+
+.reveal .panel-tabset .nav-tabs .nav-link {
+  font-family: 'Montserrat', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 0.22rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.1em !important;
+  color: #94a3b8 !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid transparent !important;
+  padding: 1px 3px !important;
+  border-radius: 0 !important;
+  transition: all 0.2s ease !important;
+  cursor: pointer;
+}
+
+.reveal .panel-tabset .nav-tabs .nav-link:hover {
+  color: #0f172a !important;
+  background: rgba(37, 99, 235, 0.04) !important;
+}
+
+.reveal .panel-tabset .nav-tabs .nav-link.active {
+  color: #ffffff !important;
+  background: #2563eb !important;
+  border-bottom-color: #2563eb !important;
+  border-radius: 2px 2px 0 0 !important;
+  padding: 1px 3px !important;
+}
+
+.reveal .panel-tabset .tab-content {
+  padding: 0.2rem 0 !important;
+}
+
+/* Limita gráficos dentro do panel-tabset */
+.reveal .panel-tabset .tab-pane img,
+.reveal .panel-tabset .tab-pane figure {
+  max-height: 300px !important;
+  width: auto !important;
+  max-width: 55% !important;
+}
+
+.reveal .panel-tabset .tab-pane .cell-output-display {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+/* ─── TABELAS ESTILIZADAS ─── */
+.reveal table,
+.reveal table th,
+.reveal table td {
+  font-size: 1.05rem !important;
+  line-height: 1.5 !important;
+}
+
+/* ─── CONTAINER FLEX RESPONSIVO (flex-grid-wrapper) ─── */
+.flex-grid-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3.2rem 2.2rem;
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 1.5rem;
+}
+
+.flex-grid-wrapper > div,
+.flex-grid-wrapper > span {
+  flex: 1 1 calc(25% - 2.2rem);
+  min-width: 240px;
+  max-width: 24%;
+  box-sizing: border-box;
+}
+
+/* ─── CARD DE TÓPICO /topico E CONCLUSÃO /conclusao ─── */
+.topico-card, .conclusao-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.3rem;
+  text-align: center !important;
+}
+
+.topico-num, .conclusao-num {
+  color: #2563eb;
+  font-size: 1.25rem !important;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 800;
+  line-height: 1.1 !important;
+  text-align: center !important;
+  width: 100%;
+}
+
+.topico-title, .conclusao-title {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #0f172a;
+  margin: 0 !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+  width: 100%;
+}
+
+.topico-desc, .conclusao-desc {
+  font-size: 0.85rem !important;
+  color: #64748b;
+  line-height: 1.6 !important;
+  margin: 0 !important;
+  text-align: justify !important;
+  width: 100%;
+}
+
+/* ─── TOOLTIP BALÃO (estilo marca-texto) ─── */
+.balao-wrapper {
+  position: relative;
+  display: inline;
+  background-color: rgba(37, 99, 235, 0.25);
+  border-bottom: none !important;
+  color: #0f172a;
+  font-weight: 700;
+  cursor: help;
+  padding: 2px 4px;
+  transition: background-color 0.2s;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.balao-wrapper:hover {
+  background-color: rgba(37, 99, 235, 0.4);
+}
+
+.balao-wrapper .balao-tip {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 8px 14px;
+  border-radius: 6px;
+  min-width: 180px;
+  max-width: 280px;
+  text-align: left;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+  z-index: 1000;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+}
+
+.balao-wrapper .balao-tip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #0f172a;
+}
+
+.balao-wrapper:hover .balao-tip {
+  visibility: visible;
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ─── QUALIDADE DE IMAGENS DE FUNDO ─── */
+.reveal .slide-background-content {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+}
+
+.reveal .progress {
+  color: var(--uepb-blue);
+  height: 3px;
+}
+
+/* Oculta controles padrão para visual mais limpo */
+.reveal .controls {
+  color: var(--uepb-blue);
+}
+
+/* ─── Utilitários ─── */
+.text-blue { color: var(--uepb-blue) !important; }
+.text-navy { color: var(--uepb-navy) !important; }
+.text-gray { color: var(--uepb-gray) !important; }
+.fw-900 { font-weight: 900 !important; }
+.font-condensed { font-family: 'Barlow Condensed', sans-serif !important; }
+.uppercase { text-transform: uppercase !important; }
+.z2 { position: relative; z-index: 2; }
+
+/* ─── CORREÇÕES E ADIÇÕES ─── */
+
+/* Wrapper do slide de capa — oculta o h2 vazio que o Quarto injeta */
+.reveal .slides section.slide-capa-wrapper {
+  padding: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+.reveal .slides section.slide-capa-wrapper > h2 {
+  display: none !important;
+}
+
+/* Logo subtitle nos slides internos */
+.slide-logo .logo-sub {
+  font-size: 0.42rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--uepb-gray);
+  display: block;
+  line-height: 1.35;
+}
+
+/* Wrapper para gráficos R dentro do slide de exemplo */
+.grafico-r-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.grafico-r-wrapper img,
+.grafico-r-wrapper figure {
+  width: 100% !important;
+  height: auto !important;
+  max-height: 100% !important;
+}
+
+/* Placeholder para gráficos R nos cards de gráficos */
+.grafico-placeholder {
+  flex: 1;
+  background: #f8f9fa;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 5.5rem;
+  overflow: hidden;
+  padding: 0.2rem;
+}
+
+.grafico-placeholder img,
+.grafico-placeholder figure {
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+}
+
+/* Garante que figuras R dentro de slides não adicionem margem/padding */
+.reveal .slides figure {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.reveal .slides figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Todos os slides internos: garantir que h2 não ocupe espaço */
+.sumario-slide h2,
+.topicos-slide h2,
+.tabelas-slide h2,
+.exemplo-slide h2,
+.graficos-slide h2,
+.discussao-slide h2,
+.conclusoes-slide h2,
+.obrigado-slide h2 {
+  display: none !important;
+}
+
+/* Slide de capa: forçar full-height sem padding padrão do Quarto */
+.reveal .slides section.slide-capa-wrapper .slide-capa {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+}

@@ -1,0 +1,1155 @@
+---
+format:
+  revealjs:
+    theme: uepb-estatistica.scss
+    width: 1280
+    height: 720
+    margin: 0
+    slide-number: c
+    progress: true
+    history: true
+    transition: fade
+    transition-speed: fast
+    background-transition: fade
+    highlight-style: github
+    code-fold: false
+    html-math-method: mathjax
+    embed-resources: true
+    include-in-header: "custom-head.html"
+    include-after-body: "_rodape_e_logo.html"
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+##  {.slide-capa-wrapper .title-custom-slide}
+
+```{r setup, include=FALSE}
+nome_estudante <- "ELIZEU SILVA DE MEDEIROS"
+subtitulo_apresentacao <- "Modelos de Suavização Exponencial (ETS)"
+data_apresentacao <- format(Sys.Date(), "%d/%m/%Y")
+
+use("ggplot2", "dplyr", "tidyr", "readxl", "lubridate",
+    "tibble", "scales", "colorspace", "purrr", "tibble")
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  dev = "png",
+  dev.args = list(type = "cairo-png"))
+
+caminho_base <- "C:/Users/Elize/OneDrive/Documentos/Faculdade/Series Temporais/projetos/projeto_unidade1"
+dir_s1 <- file.path(caminho_base, "outputs/serie1")
+dir_s2 <- file.path(caminho_base, "outputs/serie2")
+
+res_energia <- readRDS(file.path(dir_s1, "modelos_series_temporais.rds"))
+res_credito <- readRDS(file.path(dir_s2, "modelos_series_temporais.rds"))
+
+metricas_energia <- readxl::read_excel(file.path(dir_s1, "metricas_modelos.xlsx"))
+metricas_credito <- readxl::read_excel(file.path(dir_s2, "metricas_modelos.xlsx"))
+
+nomes_modelos <- c("STLF", "Holt", "Holt-Damped", "HW-Aditivo", "HW-Multiplicativo")
+cores_modelos <- c(
+  "Real" = "gray35",
+  "STLF" = "royalblue",
+  "Holt" = "darkorange",
+  "Holt-Damped" = "green",
+  "HW-Aditivo" = "firebrick1",
+  "HW-Multiplicativo" = "darkblue")
+
+meses_pt <- c("Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+              "Jul", "Ago", "Set", "Out", "Nov", "Dez")
+
+metricas_plot <- c("RMSE", "MAE", "MAPE", "sMAPE", "MASE", "TheilU", "UMBRAE")
+
+plot_metricas <- function(tab_metricas) {
+  df <- tab_metricas |>
+    select(Modelo, any_of(metricas_plot)) |>
+    pivot_longer(-Modelo, names_to = "Metrica", values_to = "valor") |>
+    mutate(Metrica = factor(Metrica, levels = metricas_plot)) |>
+    group_by(Metrica) |>
+    mutate(
+      rank_val = rank(valor),
+      top3     = rank_val <= 3,
+      ordem    = -valor,
+      cor_barra = ifelse(top3, cores_modelos[Modelo], "gray75"),
+      label = case_when(
+        Metrica %in% c("MAPE", "sMAPE") ~ sprintf("%.2f%%", valor * 100),
+        TRUE                             ~ sprintf("%.3f", valor))) |>
+    ungroup()
+
+  ggplot(df, aes(x = reorder(Modelo, ordem), y = valor, fill = cor_barra)) +
+    geom_col(width = 0.7) +
+    geom_text(
+      data = subset(df, !top3),
+      aes(label = label),
+      position = position_stack(vjust = 0.5),
+      size = 3.2, color = "black") +
+    shadowtext::geom_shadowtext(
+      data = subset(df, top3),
+      aes(label = label),
+      position = position_stack(vjust = 0.5),
+      size = 3.6, fontface = "bold",
+      color = "white", bg.colour = "black", bg.r = 0.09) +
+    scale_fill_identity() +
+    facet_wrap(~ Metrica, scales = "free", nrow = 2) +
+    coord_flip(clip = "off") +
+    labs(x = NULL, y = NULL) +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) +
+    theme(plot.margin = margin(10, 35, 20, 20),
+          legend.position = "none",
+          panel.grid.major.y = element_blank())}
+
+plot_serie_completa_energia <- function(res, y_col, y_lab, inicio, fim) {
+  df <- bind_rows(
+    data.frame(data = res$dados_treino$data,
+               valor = as.numeric(res$ts_treino_multi),
+               periodo = "Treino"),
+    data.frame(data = res$dados_teste$data,
+               valor = res$y_teste_real,
+               periodo = "Teste"))
+
+  ggplot(df, aes(x = data, y = valor, color = periodo)) +
+    geom_line(linewidth = 0.45) +
+    scale_color_manual(values = c("Treino" = "gray", "Teste" = "royalblue"),
+                       name = NULL) +
+    scale_x_date(breaks = seq(as.Date(inicio), as.Date(fim), by = "5 years"),
+                 date_labels = "%Y") +
+    labs(x = "Ano", y = y_lab) +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20)) +
+    theme(legend.position = "bottom")}
+
+plot_serie_completa_credito <- function(res, y_col, y_lab, inicio, fim, simplificar_y = TRUE) {
+  df <- bind_rows(
+    data.frame(data = res$dados_treino$data,
+               valor = as.numeric(res$ts_treino_multi),
+               periodo = "Treino"),
+    data.frame(data = res$dados_teste$data,
+               valor = res$y_teste_real,
+               periodo = "Teste"))
+
+  ggplot(df, aes(x = data, y = valor, color = periodo)) +
+    geom_line(linewidth = 1.2) +
+    scale_color_manual(values = c("Treino" = "gray", "Teste" = "royalblue"),
+                       name = NULL) +
+    scale_x_date(breaks = seq(as.Date(inicio), as.Date(fim), by = "5 years"),
+                 date_labels = "%Y") +
+    labs(x = "Ano", y = y_lab) +
+    {if(simplificar_y) scale_y_continuous(labels = function(x) x / 1e6) else list()} +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20)) +
+    theme(legend.position = "bottom")}
+
+plot_erro_mensal <- function(res, tab_metricas, unidade) {
+  lista_prev <- list(
+    "STLF" = res$prev_stlf,
+    "Holt" = res$prev_holt,
+    "Holt-Damped" = res$prev_holt_damped,
+    "HW-Aditivo" = res$prev_hw_aditivo,
+    "HW-Multiplicativo" = res$prev_hw_mult)
+
+  melhor <- tab_metricas |> arrange(RMSE) |> slice(1) |> pull(Modelo)
+
+  df <- purrr::map_df(nomes_modelos, function(mod) {
+    data.frame(
+      data = res$dados_teste$data,
+      Modelo = mod,
+      erro_abs = abs(res$y_teste_real - lista_prev[[mod]]))}) |>
+    mutate(mes = factor(month(data), levels = 1:12, labels = meses_pt)) |>
+    group_by(Modelo, mes) |>
+    summarise(MAE_medio = mean(erro_abs, na.rm = TRUE), .groups = "drop") |>
+    mutate(
+      Modelo = factor(Modelo, levels = nomes_modelos),
+      destaque = Modelo == melhor)
+
+  ggplot(df, aes(x = as.numeric(mes), y = MAE_medio, color = Modelo,
+                 linewidth = destaque, alpha = destaque)) +
+    geom_line() +
+    geom_point(size = 2.2) +
+    scale_x_continuous(breaks = 1:12, labels = meses_pt) +
+    scale_color_manual(values = cores_modelos[nomes_modelos], name = NULL) +
+    scale_linewidth_manual(values = c("TRUE" = 1.1, "FALSE" = 0.55), guide = "none") +
+    scale_alpha_manual(values = c("TRUE" = 1, "FALSE" = 0.55), guide = "none") +
+    labs(x = "Mês", y = paste("MAE médio", unidade)) +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20)) +
+    theme(legend.position = "bottom")}
+
+plot_real_prev_credito <- function(res, modelo, unidade, simplificar_y = TRUE) {
+  
+  prev <- switch(
+    modelo,
+    "STLF" = res$prev_stlf,
+    "Holt" = res$prev_holt,
+    "Holt-Damped" = res$prev_holt_damped,
+    "HW-Aditivo" = res$prev_hw_aditivo,
+    "HW-Multiplicativo" = res$prev_hw_mult)
+  
+  df <- tibble::tibble(
+    data = res$dados_teste$data) |>
+    mutate(
+      Real = as.numeric(res$y_teste_real),
+      Previsto = as.numeric(prev))
+  
+  ggplot() +
+    geom_line(
+      data = df,
+      aes(x = data, y = Real, color = "Real"),
+      linewidth = 0.7) +
+    geom_line(
+      data = df,
+      aes(x = data, y = Previsto, color = "Previsto"),
+      linewidth = 0.7) +
+    scale_color_manual(
+      values = c(
+        Real = "gray35",
+        Previsto = cores_modelos[[modelo]]),
+      name = NULL) +
+    scale_x_date(
+      date_breaks = "1 year",
+      date_labels = "%Y",
+      limits = c(
+        min(df$data),
+        as.Date("2025-12-31"))) +
+    labs(
+      x = "Ano",
+      y = unidade) +
+    {if (simplificar_y)
+      scale_y_continuous(labels = function(x) x / 1e6)
+      else list()} +
+    meu_tema(
+      estilo = 2,
+      fonte = "LM Sans",
+      escala = 2) +
+    theme(
+      plot.margin = margin(10, 35, 20, 20),
+      legend.position = "bottom")}
+
+plot_real_prev_energia <- function(res, modelo, unidade) {
+  
+  prev <- switch(
+    modelo,
+    "STLF" = res$prev_stlf,
+    "Holt" = res$prev_holt,
+    "Holt-Damped" = res$prev_holt_damped,
+    "HW-Aditivo" = res$prev_hw_aditivo,
+    "HW-Multiplicativo" = res$prev_hw_mult)
+  
+  df <- tibble::tibble(
+    data = res$dados_teste$data) |>
+    mutate(
+      Real = as.numeric(res$y_teste_real),
+      Previsto = as.numeric(prev))
+  
+  ggplot() +
+    geom_line(
+      data = df,
+      aes(x = data, y = Real, color = "Real"),
+      linewidth = 0.7) +
+    geom_line(
+      data = df,
+      aes(x = data, y = Previsto, color = "Previsto"),
+      linewidth = 0.7) +
+    scale_color_manual(
+      values = c(
+        Real = "gray35",
+        Previsto = cores_modelos[[modelo]]), name = NULL) +
+    scale_x_date(
+      date_breaks = "1 year",
+      date_labels = "%Y",
+      limits = c(
+        min(df$data),
+        as.Date("2025-12-31"))) +
+    labs(x = "Ano", y = unidade) +
+    meu_tema( estilo = 2, fonte = "LM Sans", escala = 2) +
+    theme(
+      plot.margin = margin(10, 35, 20, 20),
+      legend.position = "bottom")}
+
+plot_box_energia <- function() {
+  res_energia$dados_sub |>
+    mutate(mes = factor(month(data), levels = 1:12, labels = meses_pt)) |>
+    ggplot(aes(x = mes, y = energia_MWmed)) +
+    geom_boxplot(fill = "royalblue", alpha = 0.45,
+                 outlier.alpha = 0.25, outlier.size = 0.5) +
+    labs(x = "Mês", y = "Energia (MWmed)") +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20))}
+
+plot_recorte_energia <- function(simplificar_y = TRUE) {
+  res_energia$dados_sub |>
+    dplyr::filter(year(data) == 2024) |>
+    ggplot(aes(x = data, y = energia_MWmed)) +
+    geom_line(color = "royalblue", linewidth = 0.5) +
+    labs(x = "Meses do ano de 2024", y = "Energia (MWmed)") +
+    {if(simplificar_y) scale_y_continuous(labels = function(x) x / 1e6) else list()} +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20))}
+
+plot_box_credito <- function(simplificar_y = TRUE) {
+  res_credito$dados_sub |>
+    mutate(decada = paste0(floor(year(data) / 10) * 10)) |>
+    ggplot(aes(x = decada, y = credito_total_milhoes)) +
+    geom_boxplot(fill = "royalblue", alpha = 0.45,
+                 outlier.alpha = 0.25, outlier.size = 0.7) +
+    labs(x = "Década", y = "Crédito total (R$ milhões)") +
+    {if(simplificar_y) scale_y_continuous(labels = function(x) x / 1e6) else list()} +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20))}
+
+plot_recorte_credito <- function(simplificar_y = TRUE) {
+  res_credito$dados_sub |>
+    dplyr::filter(year(data) == 2025) |>
+    ggplot(aes(x = data, y = credito_total_milhoes)) +
+    geom_line(color = "royalblue", linewidth = 0.6) +
+    geom_point(color = "royalblue", size = 2) +
+    scale_x_date(date_breaks = "1 month", date_labels = "%b") +
+    labs(x = "Meses do ano de 2025", y = "Crédito total (R$ milhões)") +
+   {if(simplificar_y) scale_y_continuous(labels = function(x) x / 1e6) else list()} +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20))}
+
+residuo_melhor <- function(res, tab_metricas) {
+  melhor <- tab_metricas |> arrange(RMSE) |> slice(1) |> pull(Modelo)
+  prev <- switch(melhor,
+                 "STLF" = res$prev_stlf,
+                 "Holt" = res$prev_holt,
+                 "Holt-Damped" = res$prev_holt_damped,
+                 "HW-Aditivo" = res$prev_hw_aditivo,
+                 "HW-Multiplicativo" = res$prev_hw_mult)
+  list(melhor = melhor, residuo = res$y_teste_real - prev)}
+
+plot_hist_res <- function(res) {
+  lista_prev <- list(
+    "STLF"              = res$prev_stlf,
+    "Holt"              = res$prev_holt,
+    "Holt-Damped"       = res$prev_holt_damped,
+    "HW-Aditivo"        = res$prev_hw_aditivo,
+    "HW-Multiplicativo" = res$prev_hw_mult)
+
+  df_res <- purrr::map_df(nomes_modelos, function(mod) {
+    data.frame(
+      Modelo  = mod,
+      residuo = as.numeric(res$y_teste_real) - as.numeric(lista_prev[[mod]]))}) |>
+    mutate(Modelo = factor(Modelo, levels = nomes_modelos))
+
+  ggplot(df_res, aes(x = residuo, fill = Modelo, color = Modelo)) +
+    geom_histogram(aes(y = after_stat(density)),
+                   bins = 40, alpha = 0.4, position = "identity") +
+    geom_density(linewidth = 0.8, alpha = 0) +
+    geom_vline(xintercept = 0, linetype = "dashed",
+               color = "black", linewidth = 0.7) +
+    facet_wrap(~ Modelo, nrow = 2) +
+    scale_fill_manual(values  = cores_modelos[nomes_modelos], guide = "none") +
+    scale_color_manual(values = cores_modelos[nomes_modelos], guide = "none") +
+    labs(x = "Resíduo", y = "Densidade") +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) +
+    theme(plot.margin = margin(10, 35, 20, 20), legend.position = "none")}
+
+plot_ljung <- function(res, tab_metricas, max_lag = 24) {
+  obj <- residuo_melhor(res, tab_metricas)
+  df <- data.frame(lag = 1:max_lag) |>
+    mutate(
+      p_valor = purrr::map_dbl(lag, ~ stats::Box.test(obj$residuo, lag = .x,
+                                                       type = "Ljung-Box")$p.value),
+      decisao = ifelse(p_valor < 0.05, "Autocorrelação", "Sem evidência"))
+
+  ggplot(df, aes(x = lag, y = p_valor, color = decisao)) +
+    geom_line(linewidth = 0.6) +
+    geom_point(size = 2) +
+    geom_hline(yintercept = 0.05, linetype = "dashed", color = "firebrick1") +
+    scale_color_manual(values = c("Autocorrelação" = "firebrick1",
+                                  "Sem evidência" = "royalblue"),
+                       name = NULL) +
+    labs(x = "Defasagem", y = "P-valor") +
+    meu_tema(estilo = 2, fonte = "LM Sans", escala = 2) + theme(plot.margin = margin(10, 35, 20, 20)) + theme(legend.position = "bottom")}
+
+melhor_energia <- metricas_energia |> arrange(RMSE) |> slice(1) |> pull(Modelo)
+melhor_credito <- metricas_credito |> arrange(RMSE) |> slice(1) |> pull(Modelo)
+```
+
+
+```{=html}
+<div class="slide-capa" style="position:relative; width:100%; height:100%; padding:6.5rem 3.5rem 3.5rem 3.5rem; background:#ffffff; overflow:hidden; box-sizing:border-box;">
+
+  <div style="position:relative; z-index:2; max-width:60%;">
+    <div style="display:flex; align-items:center; gap:0.8rem; margin-bottom:3.5rem;">
+      <img src="uepb.png" style="height:3.2rem;width:auto;" alt="UEPB"/>
+      <div style="width:2px;height:3rem;background:#0f172a;margin:0 0.5rem;"></div>
+      <div style="font-family:'Montserrat',sans-serif;">
+        <span style="font-size:1.2rem;font-weight:800;letter-spacing:0.08em;color:#0f172a;display:block;">UEPB</span>
+        <span style="font-size:0.45rem;letter-spacing:0.15em;color:#0f172a;text-transform:uppercase;display:block;line-height:1.4;">UNIVERSIDADE ESTADUAL<br>DA PARAÍBA</span>
+      </div>
+    </div>
+
+    <div class="main-title-accent" style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:4rem;letter-spacing:-0.02em;color:#0f172a;line-height:0.95;margin:1.2rem 0 1.5rem;">
+      PROJETO 01  <br>SÉRIES TEMPORAIS
+    </div>
+```
+```{r results='asis'}
+cat('<div style="font-family:\'Montserrat\',sans-serif;font-weight:500;font-size:0.95rem;letter-spacing:0.08em;text-transform:uppercase;color:#0f172a;margin-bottom:3.5rem;line-height:1.5;">')
+cat(subtitulo_apresentacao)
+cat('</div>')
+```
+```{=html}
+    <div style="display:inline-flex; align-items:center; gap:1.2rem; border:1px solid #e2e8f0; border-radius:12px; padding:0.6rem 1.2rem; background:linear-gradient(90deg, rgba(248,250,252,0.9), rgba(255,255,255,1)); border-left:4px solid #2563eb; box-shadow:0 4px 6px rgba(0,0,0,0.02);">
+      <div style="display:flex; align-items:center; gap:0.8rem;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <div style="font-family:'Montserrat',sans-serif; display:flex; flex-direction:column; gap:2px; margin-top:0.45rem;">
+```
+```{r results='asis'}
+cat('<div style="font-weight:800;font-size:0.65rem;color:#000000;letter-spacing:0.05em;margin:0;padding:0;line-height:1.1;position:relative;top:-3px;">', nome_estudante, '</div>')
+cat('<div style="font-size:0.5rem;font-weight:600;color:#334155;letter-spacing:0.05em;text-transform:uppercase;margin:0;padding:0;line-height:1.1;">GRADUAÇÃO EM ESTATÍSTICA</div>')
+```
+```{=html}
+        </div>
+      </div>
+      <div style="width:1px;height:1.8rem;background:#cbd5e1;"></div>
+      <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:0.6rem;letter-spacing:0.1em;color:#0f172a;">
+```
+```{r results='asis'}
+cat(data_apresentacao)
+```
+```{=html}
+      </div>
+    </div>
+  </div>
+</div>
+```
+
+## TÓPICOS ABORDADOS 
+
+<div class="flex-grid-wrapper">
+  <div>/topico{01}{Problema}{Comparar duas séries com padrões temporais diferentes.}</div>
+  <div>/topico{02}{Fundamentos Teóricos}{Modelos de suavização exponencial, sazonalidade complexa, rolling e métricas de avaliação.}</div>
+  <div>/topico{03}{Metodologia}{Tratamento do banco de dados, treino, teste e métricas.}</div>
+  <div>/topico{04}{Resultados}{Comparação dos modelos nas duas séries.}</div>
+  <div>/topico{05}{Conclusão}{The Best Model, O MELHOR MODELO.}</div>
+</div>
+
+## SÉRIES EM ESTUDO
+
+:::: {.columns}
+::: {.column width="48%"}
+### Energia
+
+<ul style="font-size:0.78rem; line-height:1.7; color:#0f172a; text-align:justify;">
+  <li>Série referente a curva de carga horária de energia do Subsistema SUDESTE/CO do Operador Nacional do Sistema Elétrico (ONS).</li>
+  <li>Os dados da série são sobre média da energia (em horas).</li>
+  <li>Para esse estudo, os valores da série foram agrupados por DIA.</li>
+  <li>O agrupamento diário dos valores da série de energia foi feito através da media das horas, ou seja. "A média, da média."</li>
+  <li>Pensando intuitivamente, a série vai ter: Sazonalidade, Tendencia e nesse caso em especifico vai sofrer com OSCILAÇÕES NO CALENDÁRIO (feriados, fim de semana, etc...).</li>
+</ul>
+:::
+::: {.column width="4%"}
+:::
+::: {.column width="48%"}
+### Crédito total
+
+<ul style="font-size:0.78rem; line-height:1.7; color:#0f172a; text-align:justify;">
+  <li>Série mensal referente ao CRÉDITO TOTAL, divulgadas pelo Banco Central do Brasil.</li>
+  <li>CRÉDITO TOTAL: seria as operações de crédito (empréstimos ao mercado) do sistema financeiro nacional.</li>
+  <li>Os dados da série são mensais.</li>
+  <li>Pensando intuitivamente a série vai ter: TENDENCIA CRESCENTE,  SEM sazonalidade explicita.</li>
+</ul>
+:::
+::::
+
+<div style="font-size:0.85rem; color:#0f172a; margin-top:2rem; text-align:center; font-weight:bold;">
+Objetivo: avaliar como os modelos de suavização se comportam nos dois contextos.
+</div>
+
+## FUNDAMENTAÇÃO TEÓRICA (1/4)
+
+::: {.panel-tabset}
+
+### Holt
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O modelo de *Holt* trata-se de uma extensão do modelo  de *Suavização Exponencial Simples*, pois ele incorpora dois componentes: nível (valor médio atual da série) e tendência.
+</div>
+
+$$\hat{y}_{t+h} = \ell_t + h b_t$$
+$$\ell_t = \alpha y_t + (1-\alpha)(\ell_{t-1} + b_{t-1})$$
+$$b_t = \beta^*(\ell_t - \ell_{t-1}) + (1-\beta^*)b_{t-1}$$
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme proposto por Holt (1957) e sistematizado em Hyndman e Athanasopoulos (2018).
+</div>
+
+### Holt Amortecido
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O modelo de *Holt Amortecido (<i>Holt Damped</i>)* introduz um parâmetro de amortecimento $\phi \in (0,1)$ que reduz progressivamente a influência da tendência no ambiente de previsão. Buscando evitar que o modelo extrapole indefinidamente uma tendência linear, tornando as previsões mais conservadoras em horizontes de previsão longos.
+</div>
+
+$$\hat{y}_{t+h} = \ell_t + (\phi + \phi^2 + \cdots + \phi^h) b_t$$
+$$\ell_t = \alpha y_t + (1-\alpha)(\ell_{t-1} + \phi b_{t-1})$$
+$$b_t = \beta^*(\ell_t - \ell_{t-1}) + (1-\beta^*)\phi b_{t-1}$$
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme proposto por Gardner e McKenzie (1985) e discutido em Hyndman e Athanasopoulos (2018).
+</div>
+
+### Holt-Winters
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O modelo de *Holt-Winters* acrescenta ao modelo de Holt um terceiro componente de sazonalidade, existindo duas versões: ADITIVA e MULTIPLICATIVA.
+</div>
+
+**Versão aditiva:**
+$$\hat{y}_{t+h} = \ell_t + h b_t + s_{t+h-m(k+1)}$$
+
+**Versão multiplicativa:**
+$$\hat{y}_{t+h} = (\ell_t + h b_t)\, s_{t+h-m(k+1)}$$
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme proposto por Winters (1960) e sistematizado em Hyndman e Athanasopoulos (2018).
+</div>
+
+### STLF
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O STLF (<i>Seasonal and Trend decomposition using Loess Forecasting</i>) realiza uma decomposição sazonal da série via STL e aplica um modelo de previsão. A sazonalidade dessa previsão é extraída é então readicionada à previsão final. Permitindo tratar sazonalidades complexas de forma flexível, sendo particularmente adequado para séries com múltiplos períodos sazonais.
+</div>
+
+$$y_t = T_t + S_t + R_t$$
+
+em que $T_t$ é a tendência, $S_t$ a sazonalidade e $R_t$ o resíduo estimados via Loess. A previsão é obtida modelando $T_t + R_t$ e somando $S_t$ projetada.
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme proposto por Cleveland et al. (1990).
+</div>
+
+:::
+
+## FUNDAMENTAÇÃO TEÓRICA (2/4)
+
+::: {.panel-tabset}
+
+### Sazonalidade Complexa
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+Foi adotado *Sazonalidade complexa* considerando padrão semanal (período 7) e um padrão anual (período 365), o que inviabiliza o uso direto de modelos clássicos como Holt-Winters, que suportam apenas UM PERÍODO SAZONAL. 
+
+Por isso, o STLF foi empregado na série de energia, sendo capaz de decompor e lidar com essa estrutura via STL. 
+
+Na série de crédito, a frequência é mensal com período 12, de modo que a sazonalidade é simples e os modelos clássicos puderam ser aplicados diretamente.
+</div>
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme discutido em Hyndman e Athanasopoulos (2018).
+</div>
+
+### Previsão de UM Passo à frente
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+Adotamos também o uso da previsão de UM Passo à Frente na séria de energia e crédito: No geral, o método vai atualizar a série com o valor real a cada dia antes de prever o seguinte.
+</div>
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme discutido em Hyndman e Athanasopoulos (2018).
+</div>
+
+:::
+
+## FUNDAMENTAÇÃO TEÓRICA (3/4)
+
+::: {.panel-tabset}
+
+
+### RMSE
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O RMSE (<i>Root Mean Squared Error: Raiz do Erro Quadrático Médio</i>) mede a magnitude média dos erros de previsão, penalizando mais fortemente erros grandes devido à elevação dos desvios ao quadrado.
+</div>
+
+$$
+\text{RMSE}
+=
+\sqrt{\frac{1}{n}\sum_{t=1}^{n}(y_t-\hat{y}_t)^2}
+$$
+
+No geral, quanto menor o RMSE, MELHOR.
+
+
+### MAE
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O MAE (<i>Mean Absolute Error: Erro Absoluto Médio</i>) representa a média dos erros absolutos entre os valores observados e previstos, atribuindo o mesmo peso a todos os desvios.
+</div>
+
+$$
+\text{MAE}
+=
+\frac{1}{n}\sum_{t=1}^{n}|y_t-\hat{y}_t|
+$$
+
+No geral, quanto menor o MAE, MELHOR.
+
+
+### MAPE
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O MAPE (<i>Mean Absolute Percentage Error: Erro Percentual Absoluto Médio</i>) expressa o erro médio das previsões como percentual dos valores observados.
+</div>
+
+$$
+\text{MAPE}
+=
+\frac{100}{n}\sum_{t=1}^{n}\left|\frac{y_t-\hat{y}_t}{y_t}\right|
+$$
+
+No geral, quanto menor o percentual do MAPE, MELHOR.
+
+
+### sMAPE
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O sMAPE (<i>Symmetric Mean Absolute Percentage Error: Erro Percentual Absoluto Médio Simétrico</i>) reduz parcialmente a assimetria do MAPE utilizando a soma dos valores observado e previsto no denominador.
+</div>
+
+$$
+\text{sMAPE}
+=
+\frac{200}{n}\sum_{t=1}^{n}
+\frac{|y_t-\hat{y}_t|}
+{|y_t|+|\hat{y}_t|}
+$$
+
+No geral, quanto menor o percentual do sMAPE, MELHOR.
+
+
+### MASE
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O MASE (<i>Mean Absolute Scaled Error: Erro Absoluto Médio Escalado</i>) compara o erro médio absoluto do modelo com o erro obtido por uma previsão ingênua, permitindo comparações entre séries de diferentes escalas.
+</div>
+
+$$
+\text{MASE}
+=
+\frac{\text{MAE}}
+{\frac{1}{T-m}\sum_{t=m+1}^{T}|y_t-y_{t-m}|}
+$$
+
+- **MASE = 0:** previsão perfeita.
+- **MASE < 1:** o modelo é melhor que a previsão ingênua.
+- **MASE = 1:** o modelo possui desempenho equivalente à previsão ingênua.
+- **MASE > 1:** o modelo é pior que a previsão ingênua.
+
+
+### THEIL U
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O índice (ou estatística) de Theil U (<i>Theil's U Statistic</i>), compara o desempenho do modelo de previsão com o de uma previsão ingênua (<i>naive forecast</i>).
+</div>
+
+$$
+U=
+\frac{
+\sqrt{\frac{1}{n}\sum_{t=1}^{n}(y_t-\hat{y}_t)^2}
+}{
+\sqrt{\frac{1}{n}\sum_{t=1}^{n}(y_t-y_{t-1})^2}
+}
+$$
+
+
+em que:
+
+- $(U < 1)$: **o modelo de previsão apresenta desempenho superior ao da previsão ingênua.**
+- $(U = 1)$: o modelo possui desempenho **equivalente** ao da previsão ingênua.
+- $(U > 1)$: o modelo apresenta desempenho inferior ao da previsão ingênua.
+
+
+
+### UMBRAE
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+O UMBRAE (<i>Unscaled Mean Bounded Relative Absolute Error: Erro Absoluto Relativo Médio Limitado Não Escalonado</i>), corrige a instabilidade do MASE por meio de um erro relativo limitado ao intervalo entre 0 e 1.
+</div>
+
+$$
+\mathrm{UMBRAE}
+=
+\frac{1}{n}
+\sum_{t=1}^{n}
+\frac{|y_t-\hat{y}_t|}
+{|y_t-\hat{y}_t|+|y_t-y_t^{(b)}|}
+$$
+
+em que:
+
+- $y_t$ é o valor observado;
+- $\hat{y}_t$ é o valor previsto pelo modelo avaliado;
+- $y_t^{(b)}$ é a previsão do modelo de referência (*benchmark*), geralmente a previsão ingênua;
+- $n$ é o número de observações.
+
+No geral, quanto menor o UMBRAE, MELHOR.
+
+:::
+
+## FUNDAMENTAÇÃO TEÓRICA (4/4)
+
+::: {.panel-tabset}
+
+### Teste de Ljung-Box
+
+<div style="font-size:0.75rem; line-height:1.7; color:#0f172a; text-align:justify;">
+Foi utlizado o *Teste de Ljung-Box* para avaliar se os resíduos dos modelos apresentam autocorrelação, testando conjuntamente as primeiras $h$ defasagens da função de autocorrelação.
+</div>
+
+
+**Hipóteses a serem testadas:**
+
+- $H_0$: os resíduos são independentes (sem autocorrelação até a defasagem $h$): RUIDO BRANCO
+- $H_1$: existe autocorrelação em pelo menos uma defasagem
+
+<div style="font-size:0.6rem; color:#64748b; margin-top:0.5rem;">
+Conforme Ljung e Box (1978) e discutido em Hyndman e Athanasopoulos (2018).
+</div>
+
+:::
+
+## METODOLOGIA
+
+<div class="flex-grid-wrapper">
+  <div>/topico{01}{Pré-processamento}{Padronização das bases e exportação em Parquet.}</div>
+  <div>/topico{02}{Divisão temporal}{Divisão do TREINO (80%) e TESTE(20%)}</div>
+  <div>/topico{03}{Modelos}{STLF, Holt, Holt amortecido, HW aditivo e HW multiplicativo.}</div>
+  <div>/topico{04}{Avaliação}{RMSE, MAE, MAPE, sMAPE, MASE, Theil U e UMBRAE.}</div>
+</div>
+
+<div style="font-size:0.85rem; color:#0f172a; margin-top:2rem; text-align:center; font-weight:bold;">
+Divisão Temporal: energia 80,8% treino e 19,2% teste; crédito 86,1% treino e 13,9% teste.
+</div>
+
+## ENERGIA: SÉRIE COMPLETA
+
+::: {.panel-tabset}
+
+### Gráfico
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_serie_completa_energia(res_energia, "energia_MWmed", "Energia (MWmed)",
+                    "2000-01-01", "2025-12-31")
+```
+
+### Leitura
+
+:::: {.columns}
+::: {.column width="42%"}
+<ul style="font-size:0.68rem; line-height:2; color:#0f172a;">
+  <li>Carga de Energia (MGmed) Diária.</li>
+  <li>Treino até 2020 e Teste ate 2025.</li>
+  <li>Há Tendendia na série.</li>
+  <li>Há Sazonalidade DIÁRIA e ANUAL.</li>
+</ul>
+:::
+::: {.column width="58%"}
+```{r}
+#| fig-width: 6.2
+#| fig-height: 3.5
+plot_serie_completa_energia(res_energia, "energia_MWmed", "Energia (MWmed)",
+                    "2000-01-01", "2025-12-31")
+```
+:::
+::::
+
+:::
+
+## ENERGIA: EDA (1/2)
+
+::: {.panel-tabset}
+
+### Gráfico
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5.1
+plot_box_energia()
+```
+
+### Leitura
+
+:::: {.columns}
+::: {.column width="42%"}
+<ul style="font-size:0.68rem; line-height:2; color:#0f172a;">
+  <li>Boxplot da Média mensal de energia, considerando todos os anos.</li>
+  <li>Em alguns meses as medianas são maiores.</li>
+  <li>Amplitude Interquartilica semelhante.</li>
+  <li>Em alguns meses ocorre OutLiers.</li>
+</ul>
+:::
+::: {.column width="58%"}
+```{r}
+#| fig-width: 6.2
+#| fig-height: 3.5
+plot_box_energia()
+```
+:::
+::::
+
+:::
+
+## ENERGIA: EDA (2/2)
+
+::: {.panel-tabset}
+
+### Gráfico
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5.1
+plot_recorte_energia()
+```
+
+### Leitura
+
+:::: {.columns}
+::: {.column width="42%"}
+<ul style="font-size:0.68rem; line-height:2; color:#0f172a;">
+  <li>Gráfico de Linhas do recorte do ano de 2024.</li>
+  <li>Observa-se a presença de sazonalidade.</li>
+  <li>Tem dias que apresentam valores maiores de consumo.</li>
+</ul>
+:::
+::: {.column width="58%"}
+```{r}
+#| fig-width: 6.2
+#| fig-height: 3.5
+plot_recorte_energia()
+```
+:::
+::::
+
+:::
+
+## ENERGIA: REAL vs PREVISTO
+
+::: {.panel-tabset}
+
+### STLF
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_energia(res_energia, "STLF", "Energia (MWmed)")
+```
+
+### Holt
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_energia(res_energia, "Holt", "Energia (MWmed)")
+```
+
+### Holt-Damped
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_energia(res_energia, "Holt-Damped", "Energia (MWmed)")
+```
+
+### HW-Aditivo
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_energia(res_energia, "HW-Aditivo", "Energia (MWmed)")
+```
+
+### HW-Multiplicativo
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_energia(res_energia, "HW-Multiplicativo", "Energia (MWmed)")
+```
+
+:::
+
+## ENERGIA: COMPARAÇÃO DAS MÉTRICAS
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_metricas(metricas_energia)
+```
+
+## ENERGIA: ANÁLISE RESIDUAL
+
+::: {.panel-tabset}
+
+### Histograma(s)
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5
+plot_hist_res(res_energia)
+```
+
+### Teste de Ljung-Box
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5
+plot_ljung(res_energia, metricas_energia, max_lag = 30)
+```
+
+:::
+
+## CRÉDITO: SÉRIE COMPLETA
+
+::: {.panel-tabset}
+
+### Gráfico
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_serie_completa_credito(res_credito, "credito_total_milhoes",
+                    "Crédito total (R$ milhões)",
+                    "1990-01-01", "2025-12-31")
+```
+
+### Leitura
+
+:::: {.columns}
+::: {.column width="42%"}
+<ul style="font-size:0.68rem; line-height:2; color:#0f172a;">
+  <li>Série mensal</li>
+  <li>Crescimento persistente</li>
+  <li>Escala recente muito maior</li>
+  <li>Modelagem usa o trecho positivo</li>
+</ul>
+:::
+::: {.column width="58%"}
+```{r}
+#| fig-width: 6.2
+#| fig-height: 3.5
+plot_serie_completa_credito(res_credito, "credito_total_milhoes",
+                    "Crédito total (R$ milhões)",
+                    "1990-01-01", "2025-12-31")
+```
+:::
+::::
+
+:::
+
+## CRÉDITO: EDA (1/2)
+
+::: {.panel-tabset}
+
+### Gráfico
+
+```{r}
+#| fig-width: 10
+#| fig-height: 5
+plot_box_credito()
+```
+
+### Leitura
+
+:::: {.columns}
+::: {.column width="42%"}
+<ul style="font-size:0.68rem; line-height:2; color:#0f172a;">
+  <li>Boxplot por década do Crédito Total (R$ milhões).</li>
+  <li>É possível evidenciar o crescimento exponencial do crédito.</li>
+  <li>Não há OutLiers nas decadas selecionadas.</li>
+</ul>
+:::
+::: {.column width="58%"}
+```{r}
+#| fig-width: 6.2
+#| fig-height: 3.5
+plot_box_credito()
+```
+:::
+::::
+
+:::
+
+## CRÉDITO: EDA (2/2)
+
+::: {.panel-tabset}
+
+### Gráfico
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5.1
+plot_recorte_credito()
+```
+
+### Leitura
+
+:::: {.columns}
+::: {.column width="42%"}
+<ul style="font-size:0.68rem; line-height:2; color:#0f172a;">
+  <li>Gráfico de Linhas do recorte do ano de 2025.</li>
+  <li>Não há padrão sazonal no recorte.</li>
+  <li>TENDÊNCIA CRESCENTE evidente na série.</li>
+</ul>
+:::
+::: {.column width="58%"}
+```{r}
+#| fig-width: 6.2
+#| fig-height: 3.5
+plot_recorte_credito()
+```
+:::
+::::
+
+:::
+
+## CRÉDITO: REAL vs PREVISTO
+
+::: {.panel-tabset}
+
+### STLF
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_credito(res_credito, "STLF", "Crédito Total (R$ milhões)")
+```
+
+### Holt
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_credito(res_credito, "Holt", "Crédito Total (R$ milhões)")
+```
+
+### Holt-Damped
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_credito(res_credito, "Holt-Damped", "Crédito Total (R$ milhões)")
+```
+
+### HW-Aditivo
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_credito(res_credito, "HW-Aditivo", "Crédito Total (R$ milhões)")
+```
+
+### HW-Multiplicativo
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_real_prev_credito(res_credito, "HW-Multiplicativo", "Crédito Total (R$ milhões)")
+```
+
+:::
+
+## CRÉDITO: COMPARAÇÃO DAS MÉTRICAS
+
+
+```{r}
+#| fig-width: 11
+#| fig-height: 5.2
+plot_metricas(metricas_credito)
+```
+
+
+:::
+
+
+## CRÉDITO: ANÁLISE RESIDUAL
+
+::: {.panel-tabset}
+
+### Histograma(s)
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5
+plot_hist_res(res_credito)
+```
+
+### Teste de Ljung-Box
+
+```{r}
+#| fig-width: 10.5
+#| fig-height: 5
+plot_ljung(res_credito, metricas_credito, max_lag = 20)
+```
+
+:::
+
+## CONCLUSÃO
+
+<div class="flex-grid-wrapper">
+  <div>/conclusao{01}{Energia}{Sazonalidade complexa foi muito util e permitiu o melhor ajuste dos modelos, Aditivo, Multiplicativo e STLF.}</div>
+  <div>/conclusao{02}{Crédito}{Tendência e Crescente, os modelos multiplicativos capturaram bem a variabilidade dos dados.}</div>
+</div>
+
+## REFERÊNCIAS
+
+<ul style="font-size:0.72rem; line-height:1.9; color:#0f172a; text-align:justify; list-style-type:disc; padding-left:1.5rem;">
+  <li><b>LJUNG, G. M.; BOX, G. E. P.</b> On a measure of lack of fit in time series models. <i>Biometrika</i>, v. 65, n. 2, p. 297–303, 1978.</li>
+  <li><b>CLEVELAND, R. B.</b> et al. STL: a seasonal-trend decomposition procedure based on Loess. <i>Journal of Official Statistics</i>, v. 6, n. 1, p. 3–33, 1990.</li>
+  <li><b>DIEBOLD, F. X.; MARIANO, R. S.</b> Comparing predictive accuracy. <i>Journal of Business &amp; Economic Statistics</i>, v. 13, n. 3, p. 253–263, 1995.</li>
+  <li><b>GARDNER, E. S.; McKENZIE, E.</b> Forecasting trends in time series. <i>Management Science</i>, v. 31, n. 10, p. 1237–1246, 1985.</li>
+  <li><b>HOLT, C. C.</b> Forecasting seasonals and trends by exponentially weighted moving averages. <i>ONR Memorandum</i>, n. 52, Carnegie Institute of Technology, 1957.</li>
+  <li><b>HYNDMAN, R. J.; ATHANASOPOULOS, G.</b> <i>Forecasting: Principles and Practice</i>. 3. ed. Melbourne: OTexts, 2018. Disponível em: https://otexts.com/fpp3. Acesso em: 2025.</li>
+  <li><b>HYNDMAN, R. J.; KOEHLER, A. B.</b> Another look at measures of forecast accuracy. <i>International Journal of Forecasting</i>, v. 22, n. 4, p. 679–688, 2006.</li>
+  <li><b>THEIL, H.</b> <i>Applied Economic Forecasting</i>. Amsterdam: North-Holland, 1966.</li>
+  <li><b>WINTERS, P. R.</b> Forecasting sales by exponentially weighted moving averages. <i>Management Science</i>, v. 6, n. 3, p. 324–342, 1960.</li>
+</ul>
+
+<!-- ============================================================
+     SLIDE 09 — OBRIGADO
+     ============================================================ -->
+
+## {.obrigado-slide}
+
+```{=html}
+<div style="height:100%; display:flex; flex-direction:column; justify-content:center; gap:2.5rem; padding:1.5rem 0;">
+  <div class="obrigado-title" style="font-weight:900; font-size:5rem; color:#0f172a; line-height:1; text-transform:uppercase; margin:0;">
+    OBRIGADO!
+  </div>
+  
+  <div style="font-size:1.25rem; color:#64748b; font-weight:500; margin:0; line-height:1.6;">
+    Espero que esta apresentação tenha sido proveitosa!<br>
+    <span style="display:inline-block; margin-top:0.05rem;">Fique à vontade para entrar em contato:</span>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; font-size:0.85rem; color:#0f172a; font-family:'Montserrat', sans-serif; font-weight:600; max-width:85%; margin:0;">
+    <!-- Email -->
+    <div style="display:flex; align-items:center; gap:0.8rem; background:rgba(248,250,252,0.8); padding:0.8rem; border-radius:8px; border:1px solid #e2e8f0;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+      <span style="font-weight:600;">elizeumedeirosest@gmail.com</span>
+    </div>
+    
+    <!-- LinkedIn -->
+    <div style="display:flex; align-items:center; gap:0.8rem; background:rgba(248,250,252,0.8); padding:0.8rem; border-radius:8px; border:1px solid #e2e8f0;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
+      <span><a href="https://www.linkedin.com/in/elizeu-medeiros-3a86b73b0" target="_blank" style="color:#0f172a; text-decoration:none; font-weight:600;">linkedin.com/in/elizeumedeiros</a></span>
+    </div>
+    
+    <!-- GitHub -->
+    <div style="display:flex; align-items:center; gap:0.8rem; background:rgba(248,250,252,0.8); padding:0.8rem; border-radius:8px; border:1px solid #e2e8f0;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+      <span><a href="https://github.com/elizeumedeirosest" target="_blank" style="color:#0f172a; text-decoration:none; font-weight:600;">github.com/elizeumedeirosest</a></span>
+    </div>
+    
+    <!-- Lattes -->
+    <div style="display:flex; align-items:center; gap:0.8rem; background:rgba(248,250,252,0.8); padding:0.8rem; border-radius:8px; border:1px solid #e2e8f0;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+      <span><a href="https://lattes.cnpq.br/6534730479666967" target="_blank" style="color:#0f172a; text-decoration:none; font-weight:600;">lattes.cnpq.br/elizeumedeiros</a></span>
+    </div>
+  </div>
+</div>
+```

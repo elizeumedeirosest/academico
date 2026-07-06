@@ -1,0 +1,7 @@
+"0","#| label: fig-real-prev-holt-damped"
+"0","#| fig-cap: ""Traçado de Holt com restrição exponencial frente aos dados de teste."""
+"0","#| column: page"
+"0","#| fig-width: 8"
+"0","#| fig-height: 4.5"
+"0",""
+"0","plot_real_vs_prev(""Holt-Damped"", prev_holt_damped, cores_modelos[""Holt-Damped""])"
