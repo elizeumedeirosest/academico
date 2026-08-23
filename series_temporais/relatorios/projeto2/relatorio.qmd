@@ -1,0 +1,1535 @@
+---
+tipo-documento: "Relatório"
+title: "Comparação dos Modelos de Suavização Exponencial (ETS) e (S)ARIMA"
+subtitle: "Aplicação e avaliação preditiva em duas séries temporais"
+author: "Elizeu Silva de Medeiros"
+date: today
+date-format: "DD [de] MMMM [de] YYYY"
+lang: pt-BR
+
+bibliography: assets/referencias.bib
+csl: assets/abnt.csl
+
+filters:
+  - assets/inject-meta.lua
+
+format:
+  html:
+    theme:
+      - cosmo
+      - assets/relatorio.scss
+    fig-responsive: true
+    fig-format: retina
+    include-in-header: assets/cabecalho.html
+    toc: true
+    toc-title: "Sumário"
+    toc-depth: 3
+    toc-location: left
+    toc-expand: true
+    number-sections: true
+    number-depth: 3
+    anchor-sections: true
+    smooth-scroll: true
+    code-fold: true
+    code-summary: "ver código"
+    code-overflow: wrap
+    citations-hover: true
+    footnotes-hover: true
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    html-math-method: mathjax
+    df-print: kable
+    embed-resources: true
+    css: |
+      /* ── Corrige recuo bugado no hover de citações ── */
+      .quarto-inline-citation-hover,
+      .quarto-citation-hover-content,
+      .quarto-citation-hover-content p,
+      .quarto-citation-hover-content div,
+      .quarto-citation-hover-content .csl-entry,
+      .quarto-citation-hover-content .csl-left-margin,
+      .quarto-citation-hover-content .csl-right-inline {
+        text-align: justify !important;
+        text-indent: 0 !important;
+        padding-left: 0 !important;
+        margin: 0;
+        line-height: 1.6;
+        display: block !important;
+      }
+
+execute:
+  echo: false
+  warning: false
+  message: false
+
+engine: knitr
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  fig.width  = 9,
+  fig.height = 5,
+  fig.retina = 2,
+  out.width  = "100%",
+  fig.align  = "center",
+  dev        = "ragg_png"
+)
+
+# FONTES DO DOCUMENTO
+fonte_corpo  <- "Montserrat"
+fonte_titulo <- "Montserrat"
+
+# Pacotes
+use("dplyr", "tidyr", "knitr", "kableExtra", "readxl", "ggplot2",
+    "scales", "glue", "ragg", "lubridate", "forecast", "arrow", "patchwork", "purrr", "tseries")
+
+# Diretório raiz
+.raiz <- if (file.exists(file.path(getwd(), "outputs"))) {
+  getwd()
+} else {
+  file.path(getwd(), "..")
+}
+
+dir_outputs_s1 <- file.path(.raiz, "outputs", "serie1_energia")
+dir_outputs_s2 <- file.path(.raiz, "outputs", "serie2_credito")
+dir_dataset    <- file.path(.raiz, "dataset")
+
+# Carregamento dos resultados
+res_s1 <- readRDS(file.path(dir_outputs_s1, "modelo_sarima_energia.rds"))
+res_s2 <- readRDS(file.path(dir_outputs_s2, "modelo_arima_credito.rds"))
+
+# Série 1 — Energia
+dados_sub_s1    <- res_s1$dados_sub
+dados_treino_s1 <- res_s1$dados_treino
+dados_teste_s1  <- res_s1$dados_teste
+ts_treino_s1    <- res_s1$ts_treino
+y_teste_s1      <- res_s1$y_teste_real
+prev_sarima_s1  <- res_s1$prev_sarima
+prev_hw_s1      <- res_s1$prev_hw
+
+# Série 2 — Crédito
+dados_sub_s2    <- res_s2$dados_sub
+dados_treino_s2 <- res_s2$dados_treino
+dados_teste_s2  <- res_s2$dados_teste
+ts_treino_s2    <- res_s2$ts_treino
+y_teste_s2      <- res_s2$y_teste_real
+prev_arima_s2   <- res_s2$prev_arima
+prev_stlf_s2    <- res_s2$prev_stlf
+
+
+# Função auxiliar de formatação de métricas
+formatar_metricas <- function(df) {
+  cols_pct <- intersect(c("MAPE", "sMAPE"), names(df))
+  for (col in cols_pct) {
+    df[[col]] <- gsub("\\.", ",", sprintf("%.2f%%", df[[col]] * 100))
+  }
+  cols_num <- setdiff(names(df), c("Modelo", cols_pct))
+  for (col in cols_num) {
+    if (is.numeric(df[[col]])) {
+      df[[col]] <- gsub("\\.", ",", sprintf("%.4f", df[[col]]))
+    }
+  }
+  df
+}
+```
+
+```{r aplicar-fontes, results='asis', echo=FALSE}
+cat(sprintf("
+<style>
+  /* ── Corpo do texto ── */
+  body, p, li, td, th, blockquote,
+  .quarto-float-caption, figcaption, caption,
+  .csl-entry, .csl-left-margin, .csl-right-inline {
+    font-family: '%s', sans-serif !important;
+  }
+
+  /* ── Títulos ── */
+  h1, h2, h3, h4, h5, h6,
+  .toc-title, #TOC a,
+  .callout-title-container {
+    font-family: '%s', sans-serif !important;
+  }
+
+  /* ── Código (sempre preservado) ── */
+  code, pre, kbd, samp {
+    font-family: 'Fira Code', 'Courier New', monospace !important;
+  }
+</style>
+", fonte_corpo, fonte_titulo))
+```
+
+# Resumo
+
+O presente relatório apresenta uma análise comparativa de previsão de duas séries temporais com características distintas. A primeira corresponde à carga diária de energia elétrica do subsistema Sudeste do Operador Nacional do Sistema Elétrico, caracterizada pela presença de sazonalidade semanal. A segunda refere-se ao saldo mensal da carteira de crédito total no Brasil, cuja evolução apresenta crescimento persistente ao longo do tempo, caracterizando-se por uma tendência ascendente expressiva. Nesse contexto, o estudo tem como objetivo avaliar o desempenho dos modelos SARIMA e ARIMA, que representam a abordagem do Projeto 2, em comparação com os melhores modelos identificados no Projeto 1, sendo o Holt-Winters aditivo o melhor modelo para a série de energia e o STLF o melhor modelo para a série de crédito. A validação foi conduzida por meio de previsões um passo à frente para o período de 2021 a 2025. O desempenho dos modelos foi avaliado por meio das métricas RMSE, MAE, MAPE, sMAPE, MASE e UMBRAE, complementadas pelos critérios de informação AIC, AICc e BIC. Os resultados mostraram que o SARIMA apresentou desempenho superior ao Holt-Winters aditivo em todas as métricas avaliadas para a série de energia. Para a série de crédito, embora o ARIMA tenha apresentado critérios de informação mais favoráveis durante o treinamento, o STLF obteve melhor desempenho preditivo em todas as métricas analisadas no conjunto de teste.
+
+**Palavras-chave:** Séries temporais; ARIMA; SARIMA; Holt-Winters; STLF; Critérios de informação.
+
+# Introdução
+
+A capacidade de antecipar o comportamento futuro de fenômenos ao longo do tempo constitui uma necessidade recorrente em diversas áreas do conhecimento, como economia, energia, finanças e engenharia, entre outras. Dito isto, decisões estratégicas dependem cada vez mais de previsões quantitativas confiáveis, que permitam planejar com antecedência, alocar recursos e reduzir incertezas operacionais. A análise de séries temporais surge nesse contexto, oferecendo ferramentas que permitem: (i) identificar padrões; (ii) modelar dependências; e (iii) projetar/prever observações futuras a partir dos históricos disponíveis [@hyndman2018].
+
+O desenvolvimento dessas ferramentas ao longo das últimas décadas seguiu diferentes linhas teóricas. Uma delas, calcada na suavização exponencial, parte da premissa de que os valores mais recentes são mais informativos do que os mais antigos e aplica pesos decrescentes ao passado para atualizar as estimativas de suas componentes (nível, tendência e sazonalidade). Outra linha, baseada nos modelos da família ARIMA, trata a série como a realização de um processo estocástico e busca representar sua estrutura de dependência temporal por meio de componentes autorregressivos, de médias móveis e de diferenciação [@box2015]. Embora essas abordagens compartilhem o objetivo de realizar previsões, diferem profundamente na forma como modelam a dinâmica da série e nas hipóteses adotadas sobre seu processo de geração.
+
+Na prática, a escolha entre essas abordagens não acontece de maneira trivial ou direta. Em séries temporais, os processos provenientes de contextos reais frequentemente combinam tendências de longo prazo, variações sazonais periódicas e flutuações irregulares, que nenhum método consegue capturar de forma totalmente superior. Em termos de desempenho, cada abordagem depende das características específicas da série em questão, de modo que comparações empíricas conduzidas sob as mesmas condições de avaliação são fundamentais para orientar as decisões de modelagem [@hyndman2008].
+
+Neste contexto, o relatório dá continuidade a uma análise iniciada no Projeto 1, em que foram avaliados métodos de suavização exponencial (ETS) e decomposição sazonal (STLF) aplicados a duas séries temporais com características divergentes. Na etapa anterior, o modelo ETS Holt-Winters aditivo (HW-Aditivo) se destacou para a série de carga de energia elétrica do subsistema Sudeste, enquanto o método de decomposição sazonal (STLF) apresentou melhor desempenho para a série de saldo da carteira de crédito total do Brasil. 
+
+No presente trabalho, a análise avança na direção dos modelos ARIMA e SARIMA, com o objetivo de verificar se a modelagem estocástica da estrutura de dependência serial traz ganhos de precisão preditiva em relação à suavização exponencial, considerando as mesmas séries e as mesmas condições de validação.
+
+
+# Fundamentação Teórica
+
+## Modelos ARIMA
+
+Os modelos ARIMA (Autoregressive Integrated Moving Average) representam uma classe amplamente utilizada na modelagem de séries temporais estacionárias ou que podem ser tornadas estacionárias por meio de diferenciação [@box2015]. Um modelo $\text{ARIMA}(p, d, q)$ combina um componente autorregressivo de ordem $p$, a diferenciação de ordem $d$ e um componente de médias móveis de ordem $q$.
+
+A formulação do modelo pode ser escrita como:
+
+$$
+\phi(B)(1-B)^d y_t = \theta(B)\varepsilon_t
+$$
+
+em que $B$ é o operador de defasagem, $\phi(B) = 1 - \phi_1 B - \cdots - \phi_p B^p$ representa o polinômio autorregressivo, $\theta(B) = 1 + \theta_1 B + \cdots + \theta_q B^q$ é o polinômio de médias móveis e $\varepsilon_t$ denota um ruído branco com média zero e variância constante $\sigma^2$.
+
+## Modelos SARIMA
+
+Quando a série apresenta comportamento sazonal, o modelo ARIMA pode ser estendido para incorporar essa estrutura periódica, denominando-se modelos com essa estrutura de SARIMA. O modelo $\text{SARIMA}(p,d,q)(P,D,Q)_m$ incorpora operadores sazonais e não sazonais, que incluem parâmetros autorregressivos e de médias móveis, bem como diferenciação de ordem $D$, com a parte sazonal desse processo sendo associada ao período $m$ [@hyndman2018]:
+
+$$
+\Phi(B^m)\phi(B)(1-B^m)^D(1-B)^d y_t = \Theta(B^m)\theta(B)\varepsilon_t
+$$
+
+em que $\Phi(B^m)$ e $\Theta(B^m)$ representam os polinômios autorregressivo e de médias móveis sazonais, respectivamente.
+
+## Holt-Winters Aditivo
+
+O método de Holt-Winters aditivo incorpora componentes de nível, tendência e sazonalidade, No geral, sua formulação é dada por:
+
+$$
+\ell_t = \alpha(y_t - s_{t-m}) + (1-\alpha)(\ell_{t-1}+b_{t-1})
+$$
+
+$$
+b_t = \beta(\ell_t-\ell_{t-1}) + (1-\beta)b_{t-1}
+$$
+
+$$
+s_t = \gamma(y_t - \ell_t) + (1-\gamma)s_{t-m}
+$$
+
+$$
+\hat{y}_{t+h|t} = \ell_t + hb_t + s_{t-m+h}
+$$
+
+em que $\ell_t$ é o nível, $b_t$ é a tendência, $s_t$ é a componente sazonal, $m$ é o período e $\alpha$, $\beta$ e $\gamma$ são os parâmetros de suavização.
+
+## Decomposição STLF
+
+O método STLF (Seasonal and Trend decomposition using Loess Forecasting) baseia-se na decomposição da série em componentes de tendência, sazonalidade e resíduo por meio da decomposição STL [@cleveland1990]:
+
+$$
+y_t = T_t + S_t + R_t
+$$
+
+em que $T_t$ representa a tendência, $S_t$ a componente sazonal e $R_t$ o componente residual. Após a remoção da sazonalidade, a série ajustada é modelada e posteriormente recombinada à componente sazonal para obtenção das previsões finais.
+
+## Testes de Raiz Unitária: Dickey-Fuller Aumentado
+
+A modelagem ARIMA exige que a série seja estacionária ou que possa ser tornada estacionária pela aplicação de diferenciações. Para verificar formalmente essa condição, recorre-se a testes de raiz unitária, cujos resultados orientam a escolha da ordem de integração $d$.
+
+Para avaliar a estacionariedade do processo, utiliza-se o teste de Dickey-Fuller Aumentado (ADF), cuja hipótese nula estabelece que a série possui uma raiz unitária, indicando a presença de não estacionariedade [@dickey1979]. O modelo estimado assume a forma geral:
+
+$$
+\Delta y_t = \alpha + \beta t + \gamma y_{t-1} + \sum_{j=1}^{k} \delta_j \Delta y_{t-j} + \varepsilon_t
+$$
+
+em que $\Delta y_t = y_t - y_{t-1}$, $k$ é o número de defasagens incluídas para corrigir a autocorrelação dos resíduos, e $\gamma$ é o parâmetro de interesse. 
+
+Dito isto, as hipóteses a serem testadas são:
+
+$$
+\left\{
+\begin{array}{l}
+H_0: \gamma = 0 \quad \text{(existe raiz unitária, série não estacionária)} \\[6pt]
+\quad\text{vs} \\[6pt]
+H_1: \gamma < 0 \quad \text{(não existe raiz unitária, série estacionária)}
+\end{array}
+\right.
+$$
+
+Basicamente, a rejeição da hipótese nula $H_0$ a um dado nível de significância $\alpha$ fornece evidência de estacionariedade.
+
+### Teste KPSS
+
+Complementando o ADF, faz-se uso do teste de Kwiatkowski, Phillips, Schmidt e Shin (KPSS), cuja hipótese nula é a de estacionariedade da série [@kpss1992]. 
+
+O modelo subjacente decompõe a série em tendência determinística, passeio aleatório e erro estacionário:
+
+$$
+y_t = \xi t + r_t + \varepsilon_t, \quad r_t = r_{t-1} + u_t
+$$
+
+em que $u_t \sim \text{i.i.d.}(0, \sigma_u^2)$.
+
+No geral, as hipóteses do teste são:
+
+$$
+\left\{
+\begin{array}{l}
+H_0: \sigma_u^2 = 0 \quad \text{(série estacionária)} \\[6pt]
+\quad\text{vs} \\[6pt]
+H_1: \sigma_u^2 > 0 \quad \text{(série não estacionária)}
+\end{array}
+\right.
+$$
+
+A não rejeição da hipótese nula $H_0$ indica que não há evidências suficientes para rejeitar a hipótese de estacionariedade. Em conjunto, os testes ADF e KPSS permitem um diagnóstico mais robusto da estacionariedade do processo, uma vez que possuem hipóteses nulas distintas.
+
+## Teste de Ljung-Box
+
+Após o ajuste do modelo, é necessário verificar se os resíduos se comportam como ruído branco, isto é, se não apresentam autocorrelação serial significativa. Nesse contexto, utiliza-se o teste de Ljung-Box para avaliar essa hipótese de forma conjunta para múltiplas defasagens (lags) [@ljungbox1978]:
+
+$$
+Q(h) = n(n+2)\sum_{k=1}^{h}\frac{\hat{\rho}_k^2}{n-k}
+$$
+
+em que $n$ é o tamanho da amostra, $\hat{\rho}_k$ é a autocorrelação amostral estimada na defasagem $k$ e $h$ é o número de defasagens testadas. Sob a hipótese nula, a estatística $Q(h)$ segue assintoticamente uma distribuição qui-quadrado com $h-p-q$ graus de liberdade.
+
+As hipóteses são:
+
+$$
+\left\{
+\begin{array}{l}
+H_0: \rho_1 = \rho_2 = \cdots = \rho_h = 0 \quad \text{(resíduos sem autocorrelação)} \\[6pt]
+\quad\text{vs} \\[6pt]
+H_1: \exists, k \leq h \text{ tal que } \rho_k \neq 0 \quad \text{(resíduos com autocorrelação)}
+\end{array}
+\right.
+$$
+
+A não rejeição da hipótese nula $H_0$ indica que não há evidências suficientes de autocorrelação serial nos resíduos até o lag $h$, sendo estes compatíveis com um processo de ruído branco. Tal condição é necessária para considerar que o modelo capturou adequadamente a estrutura de dependência temporal presente na série.
+
+## Critérios de Seleção de Modelos
+
+A seleção e comparação dos modelos também é realizada com base nos critérios de informação. Nesse contexto, são utilizados o Critério de Informação de Akaike (AIC), sua versão corrigida para amostras pequenas (AICc) e o Critério de Informação Bayesiano (BIC), definidos como:
+
+$$
+\text{AIC} = -2\log(\hat{L}) + 2k
+$$
+
+$$
+\text{AICc} = \text{AIC} + \frac{2k(k+1)}{n-k-1}
+$$
+
+$$
+\text{BIC} = -2\log(\hat{L}) + k\log(n)
+$$
+
+em que $\hat{L}$ é o valor máximo da função de verossimilhança, $k$ é o número de parâmetros estimados e $n$ é o tamanho da amostra.
+
+## Métricas de Avaliação
+
+A comparação entre modelos requer métricas que capturem diferentes aspectos do erro de previsão. Considerando os valores reais $y_t$, as previsões $\hat{y}_t$ e o tamanho do conjunto de teste $n$, as métricas utilizadas neste estudo abrangem diferentes formas de mensurar o erro, incluindo medidas absolutas, relativas e escaladas.
+
+Utilizaram-se as seguintes métricas:
+
+$$
+\text{RMSE} = \sqrt{\frac{1}{n}\sum_{t=1}^{n}(y_t - \hat{y}*t)^2}
+\qquad
+\text{MAE} = \frac{1}{n}\sum*{t=1}^{n}|y_t - \hat{y}_t|
+$$
+
+$$
+\text{MAPE} = \frac{1}{n}\sum_{t=1}^{n}\left|\frac{y_t - \hat{y}*t}{y_t}\right|
+\qquad
+\text{sMAPE} = \frac{1}{n}\sum*{t=1}^{n}\frac{2|y_t - \hat{y}_t|}{|y_t| + |\hat{y}_t|}
+$$
+
+$$
+\text{MASE} = \frac{\frac{1}{n}\sum_{t=1}^{n}|y_t - \hat{y}*t|}{\frac{1}{m-1}\sum*{t=2}^{m}|y_t^{\text{treino}} - y_{t-1}^{\text{treino}}|}
+$$
+
+$$
+\text{UMBRAE} = 2 \cdot \frac{1}{n}\sum_{t=1}^{n}\frac{|y_t - \hat{y}_t|}{|y_t| + |\hat{y}_t|}
+$$
+
+Cada uma dessas métricas possui uma forma particular de representar o erro de previsão, permitindo avaliar diferentes aspectos do desempenho dos modelos. Dessa forma, a análise não se restringe a uma única medida de erro, mas considera conjuntamente métricas absolutas, relativas e escaladas. 
+
+Entre elas, a UMBRAE recebe atenção especial no presente estudo, por apresentar uma medida relativa do erro baseada simultaneamente nos valores observados e previstos, contribuindo para uma avaliação mais comparável do desempenho preditivo entre as séries analisadas.
+
+# Materiais e Métodos
+
+A primeira série analisada corresponde à carga de energia elétrica do subsistema Sudeste do Sistema Interligado Nacional. Os dados foram obtidos do Operador Nacional do Sistema Elétrico (ONS) e consolidados em frequência diária. A série apresenta padrões recorrentes de curto prazo associados ao calendário semanal, o que caracteriza uma estrutura de sazonalidade com período $m = 7$. Diante dessa característica, foi considerado o modelo SARIMA, por permitir incorporar explicitamente a dependência temporal e a sazonalidade semanal presente na série.
+
+A segunda série analisada refere-se ao saldo da carteira de crédito total da economia brasileira, obtida em frequência mensal junto ao Banco Central do Brasil. Após a leitura dos dados, foram removidas as observações iniciais com valor nulo. Diferentemente da série de energia, sua dinâmica é marcada principalmente por uma tendência persistente de crescimento, com menor influência de oscilações periódicas de curto prazo. Assim, para essa série, foi considerado um modelo ARIMA sem componente sazonal.
+
+Todas as etapas, desde a preparação e visualização dos dados até a modelagem e avaliação, foram desenvolvidas no ambiente R, utilizando a IDE RStudio. Considerando as características apresentadas pelas duas séries, foram definidos os procedimentos de ajuste e seleção dos modelos. Em ambas, a divisão entre os conjuntos de treinamento e teste respeitou a ordem cronológica das observações, com o período de treinamento compreendendo as observações até 2020 e o conjunto de teste cobrindo os anos de 2021 a 2025. 
+
+A identificação e seleção das ordens dos modelos ARIMA e SARIMA foram realizadas por meio da função auto.arima(), do pacote forecast, que percorre o espaço de parâmetros por meio de busca stepwise e seleciona o modelo com menor AICc [@hyndman2008]. Para estabelecer uma comparação com as abordagens utilizadas anteriormente, também foram ajustados os melhores modelos identificados no Projeto 1, sendo o Holt-Winters aditivo para a série de energia e o STLF para a série de crédito.
+
+Com os modelos definidos e ajustados, a etapa seguinte consistiu na geração das previsões para o período de teste. Para isso, foi adotada a estratégia de previsão um passo à frente, na qual o modelo ajustado inicialmente com o conjunto de treinamento é utilizado para prever a primeira observação do teste. Após essa previsão, o valor real observado é incorporado à série, permitindo que o modelo seja atualizado antes da previsão seguinte. Esse processo é repetido sucessivamente ao longo de todo o período de teste, de modo que cada previsão seja realizada utilizando as informações disponíveis até aquele momento.
+
+Por fim, o desempenho dos modelos foi avaliado a partir das previsões obtidas no período de teste, considerando as métricas de erro e os critérios de informação definidos para o estudo.
+
+# Série 1: Carga de Energia do Subsistema Sudeste
+
+## Análise Exploratória de Dados (EDA)
+
+A série de carga de energia do subsistema Sudeste compreende observações diárias ao longo de aproximadamente duas/três décadas. O conjunto de treinamento abrange os dados até o final de 2020, correspondendo a cerca de 76% das observações totais, enquanto o período de 2021 a 2025 foi reservado para validação preditiva.
+
+```{r}
+#| label: fig-serie-energia
+#| fig-cap: "Carga de energia: separação em conjuntos de treino e teste."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_serie_s1 <- bind_rows(
+  data.frame(data = dados_treino_s1$data, valor = dados_treino_s1$energia_MWmed, periodo = "Treino (76%)"),
+  data.frame(data = dados_teste_s1$data,  valor = dados_teste_s1$energia_MWmed,  periodo = "Teste (24%)")
+) |> mutate(periodo = factor(periodo, levels = c("Treino (76%)", "Teste (24%)")))
+  
+# Plot
+ggplot(df_serie_s1, aes(x = data, y = valor, color = periodo)) +
+  geom_line(linewidth = 0.4) +
+  scale_color_manual(values = c("Treino (76%)" = "gray60", "Teste (24%)" = "dodgerblue1"), name = NULL) +
+  scale_x_date(
+    breaks = seq(as.Date("2000-01-01"), as.Date("2025-12-31"), by = "5 years"),
+    date_labels = "%Y") +
+  labs(x = "Ano", y = "Energia (MWmed)") +      
+  legenda(posicao = "centro-abaixo") +
+  meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+A série apresenta oscilações recorrentes de alta frequência superpostas a uma variação de nível relativamente estável ao longo do tempo, característica típica de séries de consumo energético com sazonalidade semanal pronunciada. As quedas observadas nos fins de semana e a recuperação nos dias úteis são visíveis mesmo na escala anual, indicando que o padrão cíclico de período de sete dias é persistente ao longo de todo o histórico. 
+
+O conjunto de teste, destacado em azul, cobre um período em que o nível médio da série se mantém próximo ao observado na fase final do treinamento, o que favorece a generalização dos modelos ajustados.
+
+Os recortes a seguir detalham o comportamento da série em escalas temporais mais curtas durante o período de teste.
+
+::: {.panel-tabset}
+
+### Recorte Diário - Mensal (2021)
+
+```{r}
+#| label: fig-serie-energia-recorte-ano
+#| fig-cap: "Comportamento da carga de energia durante o período de teste: ano de 2021."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_serie_s1 <- bind_rows(
+  data.frame(data = dados_treino_s1$data, valor = dados_treino_s1$energia_MWmed, periodo = "Treino"),
+  data.frame(data = dados_teste_s1$data,  valor = dados_teste_s1$energia_MWmed,  periodo = "Teste")
+) |> mutate(periodo = factor(periodo, levels = c("Treino", "Teste")))
+
+# Recorte
+df_serie_s1_recorte_ano <- filter(df_serie_s1, 
+                              periodo == "Teste" & 
+                                data >= "2021-01-01" & data <= "2021-12-31")
+  
+# Plot
+ggplot() +
+    grafico_de_linhas(
+        data = df_serie_s1_recorte_ano,
+        x = data,
+        y = valor,
+        cor_destaque = "dodgerblue1",
+        tamanho_linha = 1.2) +
+    scale_x_date(date_breaks = "1 month", date_labels = "%b") + 
+    labs(x = "Meses (2021)", 
+         y = "Energia (MWmed)") + 
+    meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+Na escala do ano completo de 2021, torna-se visível a variação intraanual da carga, com reduções nos meses associados a férias e flutuações ligadas às condições climáticas e ao ritmo das atividades econômicas. O destaque aqui é a forma como o nível médio da série oscila ao longo dos meses, revelando sazonalidade também em frequências mais baixas.
+
+### Recorte Semanal - Mensal (2021)
+
+```{r}
+#| label: fig-serie-energia-recorte-semanal
+#| fig-cap: "Comportamento da carga de energia durante o período de teste: ano de 2021."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_serie_s1 <- bind_rows(
+  data.frame(
+    data = dados_treino_s1$data,
+    valor = dados_treino_s1$energia_MWmed,
+    periodo = "Treino"),
+  data.frame(
+    data = dados_teste_s1$data,
+    valor = dados_teste_s1$energia_MWmed,
+    periodo = "Teste")) |>
+  mutate(
+    periodo = factor(periodo, levels = c("Treino", "Teste")))
+
+# Recorte do período de teste — ano de 2021
+df_serie_s1_recorte_ano <- df_serie_s1 |>
+  filter(
+    periodo == "Teste",
+    data >= as.Date("2021-01-01"),
+    data <= as.Date("2021-12-31"))
+
+# Agregação semanal
+df_serie_s1_semanal <- df_serie_s1_recorte_ano |>
+  mutate(
+    semana = floor_date(
+      data,
+      unit = "week",
+      week_start = 1)) |>
+  group_by(semana) |>
+  summarise(
+    valor = mean(valor, na.rm = TRUE),
+    .groups = "drop")
+
+# Plot
+ggplot() +
+  grafico_de_linhas(
+    data = df_serie_s1_semanal,
+    x = semana,
+    y = valor,
+    cor_destaque = "dodgerblue1",
+    tamanho_linha = 1.2) +
+  scale_x_date(
+    date_breaks = "1 month",
+    date_labels = "%b") +
+  labs(
+    x = "Meses (2021)",
+    y = "Energia média semanal (MWmed)") +
+  meu_tema(
+    escala = 1.3,
+    fonte = "Montserrat")
+```
+
+Com a agregação das médias semanais, as oscilações diárias são absorvidas e emerge com mais clareza a estrutura de médio prazo da série. 
+
+É possível identificar períodos de menor consumo médio concentrados nos meses de verão e nas semanas próximas a feriados prolongados, refletindo a sensibilidade da demanda energética ao calendário produtivo e às variações de temperatura.
+
+### Recorte: Mês de Janeiro
+
+```{r}
+#| label: fig-serie-energia-recorte
+#| fig-cap: "Comportamento da carga de energia durante o período de teste: janeiro de 2021."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_serie_s1 <- bind_rows(
+  data.frame(data = dados_treino_s1$data, valor = dados_treino_s1$energia_MWmed, periodo = "Treino"),
+  data.frame(data = dados_teste_s1$data,  valor = dados_teste_s1$energia_MWmed,  periodo = "Teste")
+) |> mutate(periodo = factor(periodo, levels = c("Treino", "Teste")))
+
+# Recorte
+df_serie_s1_recorte <- filter(df_serie_s1, 
+                              periodo == "Teste" & 
+                                data >= "2021-01-01" & data <= "2021-01-31")
+  
+# Plot
+ggplot() +
+    grafico_de_linhas(
+        data = df_serie_s1_recorte,
+        x = data,
+        y = valor,
+        cor_destaque = "dodgerblue1",
+        tamanho_linha = 1.5) +
+    scale_x_date(date_breaks = "3 days", date_labels = "%a\n%d/%m") + 
+    labs(x = "Dias, Mes de Janeiro", 
+         y = "Energia (MWmed)") + 
+    meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+O recorte de janeiro de 2021, na resolução diária, isola com nitidez a estrutura cíclica de curto prazo da série. Os picos de consumo ocorrem consistentemente nos dias centrais da semana, ao passo que os finais de semana registram quedas acentuadas e regulares. 
+
+Esse ciclo de sete dias se repete de forma estável ao longo de todas as semanas do mês, confirmando que a sazonalidade semanal é o componente dominante da dinâmica de curto prazo e motivando diretamente a adoção de um modelo SARIMA com período sazonal $m = 7$.
+
+:::
+
+## Estacionariedade e Estrutura de Dependência
+
+A análise das funções de autocorrelação (ACF) e autocorrelação parcial (PACF) permite obter indícios sobre a estrutura de dependência temporal da série e orientar a especificação dos componentes do modelo SARIMA.
+
+```{r}
+#| label: fig-acf-serie-energia
+#| fig-cap: "ACF e PACF da série de carga de energia (conjunto de treino)."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+calc_acf_df <- function(x, tipo = "acf", lag.max = 35) {
+  res <- if (tipo == "acf") acf(x, lag.max = lag.max, plot = FALSE)
+         else               pacf(x, lag.max = lag.max, plot = FALSE)
+  ic  <- qnorm(0.975) / sqrt(length(x))
+  df  <- data.frame(
+    lag   = as.numeric(res$lag),
+    valor = as.numeric(res$acf),
+    ic    = ic,
+    tipo  = toupper(tipo)
+  )
+  df[df$lag > 0, ]
+}
+
+serie_energia <- as.numeric(ts_treino_s1)
+
+df_acf_serie_s1 <- bind_rows(
+  calc_acf_df(serie_energia, "acf")  |> mutate(tipo = "ACF"),
+  calc_acf_df(serie_energia, "pacf") |> mutate(tipo = "PACF")
+) |> mutate(tipo = factor(tipo, levels = c("ACF", "PACF")))
+
+# Plot
+ggplot() +
+  grafico_acf(data.frame(valor = as.numeric(ts_treino_s1)), y = valor, posicao = "lado_a_lado", lag_max = 35, lag_destaque = 7) +
+  labs(x = "Defasagem", y = "Correlação") +
+  meu_tema(estilo = 2, escala = 1.2, fonte = "Montserrat",
+           grade = "dupla")
+```
+
+A análise das funções de autocorrelação (ACF) e autocorrelação parcial (PACF) permite obter indícios sobre a estrutura de dependência temporal da série e orientar a especificação dos componentes do modelo SARIMA.
+
+Na série de energia, a ACF exibe picos expressivos e significativos nas defasagens múltiplas de sete (lags: 7, 14, 21, 28 e 35), evidenciando uma forte estrutura de dependência sazonal com período $m = 7$. 
+
+A presença de autocorrelações elevadas também nas defasagens intermediárias indica que a dependência temporal não se restringe aos pontos sazonais, sugerindo a presença de componentes de dependência não sazonal.
+
+A PACF apresenta um pico bastante expressivo na defasagem 7, além de correlações parciais significativas em outras defasagens, fornecendo indícios da presença de componentes autorregressivos tanto na estrutura regular quanto na sazonal.
+
+Esses indícios visuais são submetidos à verificação formal por meio dos testes de raiz unitária apresentados a seguir.
+
+```{r}
+#| label: tbl-raiz-unitaria-energia
+#| tbl-cap: "Resultados dos testes de raiz unitária para a série de carga de energia (conjunto de treino)."
+
+serie_energia_vec <- as.numeric(ts_treino_s1)
+serie_energia_dsaz <- diff(serie_energia_vec, lag = 7)
+
+adf_orig  <- adf.test(serie_energia_vec,  alternative = "stationary")
+kpss_orig <- kpss.test(serie_energia_vec, null = "Level")
+
+adf_dsaz  <- adf.test(serie_energia_dsaz,  alternative = "stationary")
+kpss_dsaz <- kpss.test(serie_energia_dsaz, null = "Level")
+
+df_ru_s1 <- data.frame(
+  Serie       = c("Original", "", "Com diferenciação sazonal ($Δ_7$)", ""),
+  Teste       = c("ADF", "KPSS", "ADF", "KPSS"),
+  Estatistica = round(c(adf_orig$statistic,  kpss_orig$statistic,
+                  adf_dsaz$statistic,  kpss_dsaz$statistic), 4),
+  P_valor     = c(adf_orig$p.value,   kpss_orig$p.value,
+                  adf_dsaz$p.value,   kpss_dsaz$p.value))
+
+tabela_generica(df_ru_s1,
+                nomes  = c("Série", "Teste", "Estatística", "P-valor"),
+                nota   = "ADF: rejeição de H₀ (p < 0,05) indica estacionariedade. KPSS: não rejeição de H₀ (p > 0,05) indica estacionariedade.",
+                buscar = FALSE)
+```
+
+Os testes de raiz unitária fornecem evidência formal sobre a necessidade de diferenciação antes da estimação do modelo. Na série original, o ADF não rejeita a hipótese nula de raiz unitária e o KPSS rejeita a hipótese nula de estacionariedade, indicando de forma convergente que a série não é estacionária na frequência regular. Após a aplicação da diferenciação sazonal de primeira ordem ($\Delta_7$), os resultados se invertem: o ADF passa a rejeitar a hipótese nula e o KPSS deixa de rejeitá-la, confirmando que a remoção da estrutura sazonal é suficiente para induzir estacionariedade na série. Esse diagnóstico é consistente com a ausência de diferenciação não sazonal ($d = 0$) no modelo selecionado.
+
+O modelo selecionado para a série de carga de energia foi o SARIMA(3,0,2)(1,1,2)[7], em que os componentes não sazonais são dados por $p = 3$, $d = 0$ e $q = 2$, e os componentes sazonais por $P = 1$, $D = 1$ e $Q = 2$, com período $m = 7$, correspondente à sazonalidade semanal identificada na análise exploratória. 
+
+A ausência de diferenciação não sazonal ($d = 0$) indica que a série, após a remoção da estrutura sazonal, não requer diferenciação adicional para apresentar comportamento estacionário. A diferenciação sazonal de primeira ordem ($D = 1$) é responsável por eliminar a dependência entre observações separadas por sete dias, estabilizando o nível médio ao longo dos ciclos semanais.
+
+## Comparação Gráfica dos Modelos
+
+::: {.panel-tabset}
+
+### Previsão vs Real (HW-Aditivo)
+
+```{r}
+#| label: dados-modelos-energia
+
+# Dados - Modelos
+df_prev_s1 <- data.frame(
+  data        = dados_teste_s1$data,
+  real        = y_teste_s1,
+  SARIMA      = prev_sarima_s1,
+  `HW-Aditivo` = prev_hw_s1,
+  check.names = FALSE)
+
+df_long_s1 <- tidyr::pivot_longer(df_prev_s1, -data, names_to = "Modelo", values_to = "valor") |>
+  mutate(Modelo = factor(Modelo, levels = c("real", "SARIMA", "HW-Aditivo")))
+```
+
+
+```{r}
+#| label: fig-prev-energia-hwa
+#| fig-cap: "(Previsão (HW-Aditivo) vs Real) - Período de teste, série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados - HW-Aditivo
+df_long_s1_hwa <- filter(df_long_s1, Modelo == c("real", "HW-Aditivo"))
+
+ggplot(df_long_s1_hwa, aes(x = data, y = valor, color = Modelo)) +
+  geom_line(linewidth = 0.5) +
+  scale_color_manual(
+    values = c("real" = "gray55", "HW-Aditivo" = "dodgerblue1"),
+    labels = c("real" = "Real", "HW-Aditivo" = "HW-Aditivo")) +
+  scale_x_date(
+    breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+    date_labels = "%Y") +
+  labs(x = "Período", y = "Energia (MWmed)") +
+  meu_tema(escala = 1.3, fonte = "Montserrat") +
+  legenda(posicao = "centro-abaixo")
+```
+
+### Previsão vs Real (SARIMA)
+
+```{r}
+#| label: fig-prev-energia-sarima
+#| fig-cap: "(Previsão (SARIMA) vs Real) - Período de teste, série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados - SARIMA
+df_long_s1_sarima <- filter(df_long_s1, Modelo == c("real", "SARIMA"))
+
+ggplot(df_long_s1_sarima, aes(x = data, y = valor, color = Modelo)) +
+  geom_line(linewidth = 0.5) +
+  scale_color_manual(
+    values = c("real" = "gray55", "SARIMA" = "firebrick1"),
+    labels = c("real" = "Real", "SARIMA" = "SARIMA")) +
+  scale_x_date(
+    breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+    date_labels = "%Y") +
+  labs(x = "Período", y = "Energia (MWmed)") +
+  meu_tema(escala = 1.3, fonte = "Montserrat") +
+  legenda(posicao = "centro-abaixo")
+```
+
+### Erro de Previsão
+
+```{r}
+#| label: fig-erro-energia
+#| fig-cap: "Erro de previsão (Diferenciação: Real - Previsto) no período de teste para a série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_erro_s1 <- data.frame(
+  data          = dados_teste_s1$data,
+  SARIMA        = y_teste_s1 - prev_sarima_s1,
+  `HW-Aditivo`  = y_teste_s1 - prev_hw_s1,
+  check.names   = FALSE) |>
+  tidyr::pivot_longer(-data, names_to = "Modelo", values_to = "erro")
+
+# Plot
+ggplot() +
+    grafico_de_linhas(
+        data = df_erro_s1,
+        x = data,
+        y = erro,
+        grupo = Modelo,
+        linha_ref_h = 0,
+        escala_linha_ref = 1.3,
+        cor_grupo = c("HW-Aditivo" = "darkorange", "SARIMA" = "steelblue")) +
+    scale_x_date(
+        breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+        date_labels = "%Y") +
+    labs(x = "Período", y = "Erro de Previsão (MWmed)") +
+    legenda(nome = "Modelo", posicao = "centro-abaixo") +
+    meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+:::
+
+A comparação visual indica que ambos os modelos acompanham o nível e o ritmo semanal da série. Os erros de previsão permanecem distribuídos de maneira relativamente simétrica em torno de zero ao longo de todo o horizonte de validação, sem evidência de tendência sistemática de superestimação ou subestimação em nenhum dos dois casos. 
+
+Ainda assim, é possível perceber que as magnitudes dos desvios do SARIMA tendem a ser menores em vários subperíodos, o que antecipa a diferença quantitativa que será detalhada nas métricas de desempenho.
+
+## Análise Residual
+
+::: panel-tabset
+
+### Resíduos ao Longo do Tempo
+
+```{r}
+#| label: fig-residuos-energia
+#| fig-cap: "Resíduos dos modelos SARIMA e HW-Aditivo ao longo do período de teste, série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+df_res_s1 <- data.frame(
+  data         = dados_teste_s1$data,
+  SARIMA       = y_teste_s1 - prev_sarima_s1,
+  `HW-Aditivo` = y_teste_s1 - prev_hw_s1,
+  check.names  = FALSE
+) |>
+  tidyr::pivot_longer(-data, names_to = "Modelo", values_to = "residuo")
+
+ggplot() +
+  grafico_de_linhas(
+    data            = df_res_s1,
+    x               = data,
+    y               = residuo,
+    grupo           = Modelo,
+    linha_ref_h     = 0,
+    escala_linha_ref = 1.3,
+    cor_grupo       = c("HW-Aditivo" = "darkorange", "SARIMA" = "steelblue")
+  ) +
+  scale_x_date(
+    breaks      = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+    date_labels = "%Y"
+  ) +
+  labs(x = "Período", y = "Resíduo (MWmed)") +
+  legenda(nome = "Modelo", posicao = "centro-abaixo") +
+  meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+### Distribuição dos Resíduos
+
+```{r}
+#| label: fig-hist-residuos-energia
+#| fig-cap: "Distribuição dos resíduos dos modelos SARIMA e HW-Aditivo, série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+df_res_wide_s1 <- data.frame(
+  SARIMA       = y_teste_s1 - prev_sarima_s1,
+  `HW-Aditivo` = y_teste_s1 - prev_hw_s1,
+  check.names  = FALSE)
+
+ggplot() +
+  histograma_grupos(
+    data      = df_res_wide_s1,
+    variavel  = c(SARIMA, `HW-Aditivo`),
+    cor       = c("firebrick1", "dodgerblue1"),
+    intervalos = 30,
+    media = T) +
+  labs(x = "Resíduo (MWmed)", y = "Densidade") +
+  legenda(nome = "Modelo", posicao = "centro-abaixo") +
+  meu_tema(estilo = 2, escala = 1.3, fonte = "Montserrat", grade = "dupla")
+```
+
+### ACF e PACF dos Resíduos
+
+```{r}
+#| label: fig-acf-residuos-energia
+#| fig-cap: "ACF e PACF dos erros de previsão."
+#| column: page
+#| fig-width: 10
+#| fig-height: 8
+
+e_sarima_s1 <- y_teste_s1 - prev_sarima_s1
+e_hw_s1     <- y_teste_s1 - prev_hw_s1
+
+p_sarima <- ggplot() +
+  grafico_acf(data.frame(valor = e_sarima_s1), y = valor, posicao = "lado_a_lado", lag_max = 35,
+              cor_ic = "blue",
+              lag_destaque = 7) +
+  labs(title = "SARIMA", x = "Defasagem", y = "Correlação") +
+  meu_tema(estilo = 2, escala = 1.2, fonte = "Montserrat",
+           grade = "dupla")
+
+p_hw <- ggplot() +
+  grafico_acf(data.frame(valor = e_hw_s1), y = valor, posicao = "lado_a_lado", lag_max = 35,
+              cor_ic = "red",
+              lag_destaque = 7) +
+  labs(title = "HW-Aditivo", x = "Defasagem", y = "Correlação") +
+  meu_tema(estilo = 2, escala = 1.2, fonte = "Montserrat",
+           grade = "dupla")
+
+p_sarima / p_hw
+```
+
+### Teste de Ljung-Box
+
+```{r}
+#| label: fig-ljung-energia
+#| fig-cap: "P-valores do teste de Ljung-Box para os resíduos dos modelos SARIMA e HW-Aditivo, série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+lags_energia <- c(7, 14, 21, 35)
+
+df_lb_longo_s1 <- data.frame(
+  Defasagem = rep(lags_energia, 2),
+  pvalor    = c(
+    sapply(lags_energia, function(k) Box.test(e_sarima_s1, lag = k, type = "Ljung-Box")$p.value),
+    sapply(lags_energia, function(k) Box.test(e_hw_s1,     lag = k, type = "Ljung-Box")$p.value)
+  ),
+  Modelo = rep(c("SARIMA", "HW-Aditivo"), each = length(lags_energia))
+)
+
+# Plot
+ggplot(df_lb_longo_s1, aes(x = Defasagem, y = pvalor, color = Modelo)) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", color = "gray40", linewidth = 0.8) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 3.5) +
+  annotate("text", x = 7.3, y = 0.08, label = "α = 0,05",
+           color = "gray40", size = 8, hjust = 0) +
+  scale_color_manual(values = c("SARIMA" = "steelblue", "HW-Aditivo" = "darkorange")) +
+  scale_x_continuous(breaks = lags_energia) +
+  coord_cartesian(ylim = c(0, 0.06)) +
+  scale_y_continuous(labels = function(x) gsub("\\.", ",", sprintf("%.3f", x))) +
+  labs(x = "Defasagem", y = "P-valor") +
+  legenda(nome = "Modelo", posicao = "centro-abaixo") +
+  meu_tema(estilo = 2, escala = 1.3, fonte = "Segoe UI", grade = "dupla")
+```
+
+:::
+
+A análise dos resíduos ao longo do tempo revela que os erros de ambos os modelos não apresentam tendência de crescimento ou redução sistemática no período de validação, o que é um indício favorável de estabilidade preditiva. A distribuição dos resíduos do SARIMA se concentra de forma mais estreita em torno de zero em comparação ao Holt-Winters, indicando que os desvios extremos são menos frequentes. 
+
+Na ACF e PACF dos erros, os resíduos do SARIMA mostram estrutura de autocorrelação residual reduzida, ao passo que os resíduos do HW-Aditivo ainda exibem correlações significativas em algumas defasagens sazonais, evidenciando que esse modelo não capturou integralmente a dependência serial da série. O teste de Ljung-Box formaliza essa comparação por meio de estatísticas conjuntas para múltiplas defasagens.
+
+## Métricas de Desempenho
+
+```{r}
+#| label: tbl-metricas-energia
+#| tbl-cap: "Métricas de desempenho dos modelos avaliados na série de energia."
+
+df_met_s1 <- readxl::read_excel(file.path(dir_outputs_s1, "metricas_modelos.xlsx"), sheet = "Metricas") |>
+  arrange(RMSE) |>
+  formatar_metricas()
+
+tabela_generica(df_met_s1,
+                buscar = F)
+```
+
+O SARIMA obteve desempenho superior ao HW-Aditivo em todas as métricas consideradas. Os valores de RMSE e MAE confirmam que os erros absolutos do modelo estocástico são menores em média, e essa vantagem se mantém nas medidas relativas MAPE e sMAPE, o que indica que o ganho não é decorrente apenas da escala da série. 
+
+Ambos os modelos superam a previsão ingênua, como atestam os valores de MASE inferiores a um, mas o SARIMA o faz com margem mais expressiva. O UMBRAE reforça a mesma conclusão de maneira robusta, pois essa métrica não é afetada pela assimetria dos erros, corroborando que a superioridade do modelo estocástico é consistente e independe da métrica de avaliação escolhida.
+
+## Critérios de Seleção
+
+::: {.panel-tabset}
+
+### Tabela
+
+```{r}
+#| label: tbl-criterios-energia
+#| tbl-cap: "Critérios de informação para os modelos ajustados na série de energia."
+
+df_crit_s1 <- res_s1$criterios |>
+  mutate(across(where(is.numeric), ~ gsub("\\.", ",", sprintf("%.4f", .))))
+
+tabela_generica(df_crit_s1,
+                buscar = F)
+```
+
+### Gráfico
+
+```{r}
+#| label: fig-criterios-energia
+#| fig-cap: "Critérios de informação AIC, AICc e BIC para os modelos da série de energia."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_crit_s1_raw <- res_s1$criterios
+
+df_crit_long_s1 <- df_crit_s1_raw |>
+  tidyr::pivot_longer(-Modelo, names_to = "Criterio", values_to = "valor") |>
+  dplyr::mutate(
+    Criterio = factor(Criterio, levels = c("AIC", "AICc", "BIC")),
+    Modelo   = factor(Modelo))
+
+# Plot
+ggplot() +
+    grafico_de_barras_agrupadas(
+        data      = df_crit_long_s1,
+        variavel  = c(Criterio, Modelo),
+        valor     = valor,
+        cor_grupo = c("SARIMA" = "gray", "HW-Aditivo" = "red3"),
+        percentual = FALSE,
+        rotulo = F,
+        arredondar_borda = F) +
+    labs(x = "Critério", y = "Valor") +
+    meu_tema(estilo = 2, escala = 1.3, fonte = "Montserrat") + 
+  legenda(nome = "Modelo")
+```
+
+:::
+
+Os critérios de informação confirmam a superioridade do SARIMA também no ajuste ao conjunto de treinamento. Os valores de AIC, AICc e BIC do modelo estocástico são substancialmente menores do que os do HW-Aditivo, indicando que a parametrização adotada representa a estrutura dos dados de forma mais eficiente. 
+
+Esse resultado é coerente com a natureza da série: ao incorporar explicitamente os componentes autorregressivos e de médias móveis tanto na frequência regular quanto na sazonal, o SARIMA captura a dependência serial de forma que os métodos de suavização exponencial não conseguem reproduzir com a mesma parcimônia. 
+
+No contexto desta análise, os critérios de informação e as métricas de desempenho preditivo apontam na mesma direção, o que reforça a solidez da escolha do modelo estocástico para esta série.
+
+
+# Série 2: Saldo da Carteira de Crédito Total
+
+A segunda série analisada corresponde ao saldo mensal da carteira de crédito total no Brasil, em milhões de reais. Em contraste com a carga de energia, essa série possui frequência mensal e sua dinâmica é dominada por uma tendência de crescimento persistente de longo prazo, com expansão acumulada expressiva ao longo de todo o histórico disponível. 
+
+A presença de sazonalidade anual é possível, mas subordinada ao componente de tendência, o que torna relevante investigar se a modelagem estocástica não sazonal proposta pelo ARIMA traz ganhos de precisão preditiva em relação ao método STLF identificado como melhor opção no Projeto 1.
+
+## Análise Exploratória de Dados (EDA)
+
+A série de crédito total compreende observações mensais ao longo de mais de três décadas. O conjunto de treinamento abrange os dados até o final de 2020, representando cerca de 85% das observações totais, e o período de 2021 a 2025 foi destinado à validação preditiva.
+
+```{r}
+#| label: fig-serie-credito
+#| fig-cap: "Crédito total: separação em conjuntos de treino e teste temporal."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+df_serie_s2 <- bind_rows(
+  data.frame(data = dados_treino_s2$data, valor = dados_treino_s2$credito_total_milhoes, periodo = "Treino (85%)"),
+  data.frame(data = dados_teste_s2$data,  valor = dados_teste_s2$credito_total_milhoes,  periodo = "Teste (15%)")
+)|> mutate(periodo = factor(periodo, levels = c("Treino (85%)", "Teste (15%)")))
+
+ggplot(df_serie_s2, aes(x = data, y = valor, color = periodo)) +
+  geom_line(linewidth = 1.4) +
+  scale_color_manual(values = c("Treino (85%)" = "gray60", "Teste (15%)" = "dodgerblue1"), name = NULL) +
+  scale_x_date(
+    breaks = seq(as.Date("1990-01-01"), as.Date("2025-12-31"), by = "5 years"),
+    date_labels = "%Y"
+  ) +
+  escala_eixo(escala = T) +
+  labs(x = "Ano", y = "Crédito total (R$ milhões)") +
+  legenda(posicao = "centro-abaixo") +
+  meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+A série exibe uma trajetória de crescimento contínuo ao longo de todo o histórico, com o volume de crédito atingindo no período de teste patamares muito superiores ao início do registro. 
+
+Essa característica tem implicação direta sobre a avaliação preditiva: desvios relativamente pequenos em termos percentuais passam a corresponder a erros absolutos elevados quando o nível da série é alto. 
+
+Além disso, a ausência de retornos à média e a aceleração do crescimento em determinados subperíodos tornam a extrapolação da tendência um desafio central para qualquer método de previsão aplicado a essa série.
+
+Os recortes a seguir detalham o comportamento da série na escala do período de teste.
+
+::: {.panel-tabset}
+
+### Recorte: Período de Teste (2021–2025)
+
+```{r}
+#| label: fig-serie-credito-recorte-teste
+#| fig-cap: "Comportamento do crédito total durante o período de teste: 2021 a 2025."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_serie_s2 <- bind_rows(
+  data.frame(data = dados_treino_s2$data, valor = dados_treino_s2$credito_total_milhoes, periodo = "Treino"),
+  data.frame(data = dados_teste_s2$data,  valor = dados_teste_s2$credito_total_milhoes,  periodo = "Teste")
+) |> mutate(periodo = factor(periodo, levels = c("Treino", "Teste")))
+
+# Recorte
+df_serie_s2_recorte_teste <- filter(df_serie_s2,
+                              periodo == "Teste" &
+                                data >= "2021-01-01" & data <= "2025-12-31")
+
+# Plot
+ggplot() +
+    grafico_de_linhas(
+        data = df_serie_s2_recorte_teste,
+        x = data,
+        y = valor,
+        cor_destaque = "dodgerblue1",
+        tamanho_linha = 1.2,
+        arredondar = T) +
+    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y") +
+  escala_eixo(escala = T) +
+    labs(x = "Período de Teste",
+         y = "Crédito total (R$ milhões)") +
+    meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+### Recorte: Últimos 12 Meses
+
+```{r}
+#| label: fig-serie-credito-recorte-12m
+#| fig-cap: "Comportamento do crédito total nos últimos 12 meses do período de teste."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_serie_s2 <- bind_rows(
+  data.frame(data = dados_treino_s2$data, valor = dados_treino_s2$credito_total_milhoes, periodo = "Treino"),
+  data.frame(data = dados_teste_s2$data,  valor = dados_teste_s2$credito_total_milhoes,  periodo = "Teste")
+) |> mutate(periodo = factor(periodo, levels = c("Treino", "Teste")))
+
+# Recorte
+df_serie_s2_recorte_12m <- filter(df_serie_s2,
+                              periodo == "Teste" &
+                                data >= (max(data) %m-% months(11)))
+
+# Plot
+ggplot() +
+    grafico_de_linhas(
+        data = df_serie_s2_recorte_12m,
+        x = data,
+        y = valor,
+        cor_destaque = "dodgerblue1",
+        tamanho_linha = 1.5) +
+    scale_x_date(date_breaks = "1 month", date_labels = "%b") +
+  escala_eixo(escala = T) +
+    labs(x = "Meses (2025)",
+         y = "Crédito total (R$ milhões)") +
+    meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+:::
+
+O recorte do período de teste evidencia a continuidade da trajetória ascendente do crédito ao longo de 2021 a 2025, com crescimento praticamente ininterrupto e sem reversões expressivas. 
+
+A taxa de expansão se mantém relativamente estável ao longo do horizonte, o que favorece a extrapolação da tendência por qualquer método com sensibilidade ao componente de longo prazo. 
+
+O recorte dos últimos doze meses, por sua vez, permite observar a dinâmica de curto prazo em maior resolução: o crescimento mensal prossegue de forma contínua e sem sazonalidade aparente pronunciada no período recente, o que reforça a predominância da tendência como elemento central da dinâmica desta série e justifica a abordagem de diferenciação adotada pelo ARIMA.
+
+### Estacionariedade e Estrutura de Dependência
+
+A análise das funções de autocorrelação (ACF) e autocorrelação parcial (PACF) oferece os primeiros indícios sobre o grau de persistência da série e a necessidade de diferenciação antes da estimação do modelo.
+
+```{r}
+#| label: fig-acf-serie-credito-eda-hwa
+#| fig-cap: "ACF e PACF da série de crédito total (conjunto de treino), HW-Aditivo."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+serie_credito_eda <- as.numeric(ts_treino_s2)
+
+df_acf_serie_s2_eda <- bind_rows(
+  calc_acf_df(serie_credito_eda, "acf")  |> mutate(tipo = "ACF"),
+  calc_acf_df(serie_credito_eda, "pacf") |> mutate(tipo = "PACF")
+) |> mutate(tipo = factor(tipo, levels = c("ACF", "PACF")))
+
+# Plot
+ggplot() +
+  grafico_acf(
+    data.frame(valor = serie_credito_eda),
+    y     = valor,
+    tipo  = "ambos",
+    cor_ic = "darkred",
+    posicao = "lado_a_lado") +
+  labs(x = "Defasagem", y = "Correlação") +
+  meu_tema(estilo = 2, escala = 1.2, fonte = "Montserrat",
+           grade = "dupla")
+
+```
+
+
+A ACF da série de crédito apresenta decaimento extremamente lento e valores elevados em todas as defasagens exibidas, um padrão clássico de série não estacionária com tendência de longo prazo. A correlação serial permanece positiva e significativa mesmo em defasagens elevadas, indicando que observações distantes no tempo ainda guardam forte dependência linear entre si. 
+
+A PACF, por sua vez, exibe um pico muito expressivo na primeira defasagem seguido de queda abrupta, o que aponta para um forte componente autorregressivo de primeira ordem e sugere que grande parte da dependência serial é capturada diretamente pelo valor imediatamente anterior. Esse conjunto de evidências é consistente com a necessidade de diferenciação para estacionarizar a série antes da estimação de um modelo ARIMA.
+
+Esse conjunto de evidências aponta para a necessidade de diferenciação, o que é verificado formalmente pelos testes de raiz unitária apresentados a seguir.
+
+```{r}
+#| label: tbl-raiz-unitaria-credito
+#| tbl-cap: "Resultados dos testes de raiz unitária para a série de crédito total (conjunto de treino)."
+
+serie_credito_vec <- as.numeric(ts_treino_s2)
+serie_credito_d1  <- diff(serie_credito_vec)
+serie_credito_d2  <- diff(serie_credito_d1)
+
+adf_orig  <- adf.test(serie_credito_vec, alternative = "stationary")
+kpss_orig <- kpss.test(serie_credito_vec, null = "Level")
+
+adf_d1  <- adf.test(serie_credito_d1, alternative = "stationary")
+kpss_d1 <- kpss.test(serie_credito_d1, null = "Level")
+
+adf_d2  <- adf.test(serie_credito_d2, alternative = "stationary")
+kpss_d2 <- kpss.test(serie_credito_d2, null = "Level")
+
+df_ru_s2 <- data.frame(
+  Serie       = c("Original", "", "Primeira diferença ($Δ^1$)", "",
+                  "Segunda diferença ($Δ^2$)", ""),
+  Teste       = c("ADF", "KPSS", "ADF", "KPSS", "ADF", "KPSS"),
+  Estatistica = round(c(adf_orig$statistic, kpss_orig$statistic,
+                  adf_d1$statistic,   kpss_d1$statistic,
+                  adf_d2$statistic,   kpss_d2$statistic), 4),
+  P_valor     = round(c(adf_orig$p.value,  kpss_orig$p.value,
+                  adf_d1$p.value,    kpss_d1$p.value,
+                  adf_d2$p.value,    kpss_d2$p.value), 2))
+
+tabela_generica(df_ru_s2,
+                nomes  = c("Série", "Teste", "Estatística", "P-valor"),
+                nota   = "ADF: rejeição de H₀ (p < 0,05) indica estacionariedade. KPSS: não rejeição de H₀ (p > 0,05) indica estacionariedade.",
+                buscar = FALSE)
+```
+
+A aplicação sequencial dos testes de raiz unitária permite acompanhar o processo de estacionarização da série de crédito. Na série original, tanto o ADF quanto o KPSS apontam para a presença de não estacionariedade, resultado esperado dado o crescimento persistente e sem reversão à média observado ao longo de todo o histórico. Após a primeira diferenciação, os testes não chegam a um diagnóstico convergente, indicando que uma única diferença não é suficiente para eliminar a dependência de longo prazo presente na série. Somente com a segunda diferenciação os resultados dos dois testes passam a ser concordantes, com o ADF rejeitando a hipótese nula de raiz unitária e o KPSS deixando de rejeitá-la, fornecendo evidência de estacionariedade. Esse percurso justifica formalmente a escolha de $d = 2$ no modelo ARIMA selecionado.
+
+O modelo selecionado para a série de crédito total foi o ARIMA(5,2,1), com componente autorregressivo de ordem $p = 5$, duas diferenciações ($d = 2$) e componente de médias móveis de ordem $q = 1$. A necessidade de duas diferenciações reflete a forte tendência de crescimento presente na série, sendo a primeira diferenciação responsável por eliminar a tendência de primeira ordem e a segunda por estabilizar o nível após esse ajuste inicial. 
+
+O componente autorregressivo de quinta ordem indica que o comportamento corrente da série diferenciada guarda dependência com os cinco períodos imediatamente anteriores, enquanto o termo de médias móveis de primeira ordem captura a influência de choques recentes não explicados pela estrutura autorregressiva.
+
+:::
+
+## Comparação Gráfica dos Modelos
+
+::: {.panel-tabset}
+
+### Previsão vs Real (ARIMA)
+
+```{r}
+#| label: dados-modelos-credito
+
+# Dados - Modelos
+df_prev_s2 <- data.frame(
+  data  = dados_teste_s2$data,
+  real  = y_teste_s2,
+  ARIMA = prev_arima_s2,
+  STLF  = prev_stlf_s2)
+
+df_long_s2 <- tidyr::pivot_longer(df_prev_s2, -data, names_to = "Modelo", values_to = "valor") |>
+  mutate(Modelo = factor(Modelo, levels = c("real", "ARIMA", "STLF")))
+```
+
+```{r}
+#| label: fig-prev-credito-arima
+#| fig-cap: "(Previsão (ARIMA) vs Real) - Período de teste, série de crédito total."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados - ARIMA
+df_long_s2_arima <- filter(df_long_s2, Modelo == c("real", "ARIMA"))
+
+ggplot(df_long_s2_arima, aes(x = data, y = valor, color = Modelo)) +
+  geom_line(linewidth = 1.1) +
+  scale_color_manual(
+    values = c("real" = "gray40", "ARIMA" = "firebrick1"),
+    labels = c("real" = "Real", "ARIMA" = "ARIMA")) +
+  scale_x_date(
+    breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+    date_labels = "%Y") +
+  escala_eixo(escala = T,
+              n_quebras = 4) +
+  labs(x = "Período", y = "Crédito total (R$ milhões)") +
+  meu_tema(escala = 1.3, fonte = "Montserrat") +
+  legenda(posicao = "centro-abaixo")
+```
+
+### Previsão vs Real (STLF)
+
+```{r}
+#| label: fig-prev-credito-stlf
+#| fig-cap: "(Previsão (STLF) vs Real) - Período de teste, série de crédito total."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados - STLF
+df_long_s2_stlf <- filter(df_long_s2, Modelo == c("real", "STLF"))
+
+ggplot(df_long_s2_stlf, aes(x = data, y = valor, color = Modelo)) +
+  geom_line(linewidth = 1.1) +
+  scale_color_manual(
+    values = c("real" = "gray40", "STLF" = "dodgerblue1"),
+    labels = c("real" = "Real", "STLF" = "STLF")) +
+  scale_x_date(
+    breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+    date_labels = "%Y") +
+  escala_eixo(escala = T) +
+  labs(x = "Período", y = "Crédito total (R$ milhões)") +
+  meu_tema(escala = 1.3, fonte = "Montserrat") +
+  legenda(posicao = "centro-abaixo")
+```
+
+### Erro de Previsão
+
+```{r}
+#| label: fig-erro-credito
+#| fig-cap: "Erro de previsão (Diferenciação: Real - Previsto) no período de teste para a série de crédito."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_erro_s2 <- data.frame(
+  data  = dados_teste_s2$data,
+  ARIMA = y_teste_s2 - prev_arima_s2,
+  STLF  = y_teste_s2 - prev_stlf_s2) |>
+  tidyr::pivot_longer(-data, names_to = "Modelo", values_to = "erro")
+
+# Plot
+ggplot() +
+    grafico_de_linhas(
+        data = df_erro_s2,
+        x = data,
+        y = erro,
+        grupo = Modelo,
+        linha_ref_h = 0,
+        escala_linha_ref = 1.3,
+        cor_grupo = c("ARIMA" = "firebrick1", "STLF" = "dodgerblue1")) +
+    scale_x_date(
+        breaks = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+        date_labels = "%Y") +
+  escala_eixo(escala = T) +
+    labs(x = "Período", y = "Erro de Previsão (R$ milhões)") +
+    legenda(nome = "Modelo", posicao = "centro-abaixo") +
+    meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+:::
+
+Ambos os modelos acompanham a trajetória geral de crescimento do crédito com razoável aderência ao longo do período de validação. 
+
+No gráfico de erros de previsão, entretanto, emerge uma diferença de comportamento: o ARIMA apresenta desvios mais pronunciados em determinados subperíodos, com oscilações de maior amplitude, enquanto os erros do STLF se mantêm mais concentrados em torno de zero ao longo de todo o horizonte avaliado. 
+
+Essa regularidade dos erros do STLF sugere que a atualização da componente de tendência realizada a cada passo contribui para uma maior estabilidade preditiva frente às variações de curto prazo do saldo de crédito.
+
+## Análise de Resíduos
+
+::: panel-tabset
+
+### Resíduos ao Longo do Tempo
+
+```{r}
+#| label: fig-residuos-credito
+#| fig-cap: "Resíduos dos modelos ARIMA e STLF ao longo do período de teste, série de crédito."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+df_res_s2 <- data.frame(
+  data  = dados_teste_s2$data,
+  ARIMA = y_teste_s2 - prev_arima_s2,
+  STLF  = y_teste_s2 - prev_stlf_s2
+) |>
+  tidyr::pivot_longer(-data, names_to = "Modelo", values_to = "residuo")
+
+ggplot() +
+  grafico_de_linhas(
+    data             = df_res_s2,
+    x                = data,
+    y                = residuo,
+    grupo            = Modelo,
+    linha_ref_h      = 0,
+    escala_linha_ref = 1.3,
+    cor_grupo        = c("ARIMA" = "firebrick1", "STLF" = "dodgerblue1")
+  ) +
+  scale_x_date(
+    breaks      = seq(as.Date("2021-01-01"), as.Date("2025-12-31"), by = "1 year"),
+    date_labels = "%Y"
+  ) +
+  escala_eixo(escala = T) +
+  labs(x = "Período", y = "Resíduo (R$ milhões)") +
+  legenda(nome = "Modelo", posicao = "centro-abaixo") +
+  meu_tema(escala = 1.3, fonte = "Montserrat")
+```
+
+### Distribuição dos Resíduos
+
+```{r}
+#| label: fig-hist-residuos-credito
+#| fig-cap: "Distribuição dos resíduos dos modelos ARIMA e STLF, série de crédito."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_res_wide_s2 <- data.frame(
+  ARIMA = y_teste_s2 - prev_arima_s2,
+  STLF  = y_teste_s2 - prev_stlf_s2)
+
+# Plot
+ggplot() +
+  histograma_grupos(
+    data       = df_res_wide_s2,
+    variavel   = c(ARIMA, STLF),
+    cor        = c("firebrick1", "dodgerblue1"),
+    intervalos = 20,
+    media = T) +
+  labs(x = "Resíduo (R$ milhões)", y = "Densidade") +
+  legenda(nome = "Modelo", posicao = "centro-abaixo") +
+  meu_tema(estilo = 2, escala = 1.3, fonte = "Montserrat", grade = "dupla")
+```
+
+### ACF e PACF dos Resíduos
+
+```{r}
+#| label: fig-acf-residuos-credito
+#| fig-cap: "ACF e PACF dos erros de previsão."
+#| column: page
+#| fig-width: 10
+#| fig-height: 8
+
+e_arima_s2 <- y_teste_s2 - prev_arima_s2
+e_stlf_s2  <- y_teste_s2 - prev_stlf_s2
+
+df_arima_s2 <- data.frame(valor = e_arima_s2)
+df_stlf_s2  <- data.frame(valor = e_stlf_s2)
+
+p_arima <- ggplot() +
+  grafico_acf(df_arima_s2, 
+              y = valor, 
+              posicao = "lado_a_lado", 
+              lag_max = 25,
+              cor_ic = "blue") +
+  labs(title = "ARIMA", x = "Defasagem", y = "Correlação") +
+  meu_tema(estilo = 2, escala = 1.2, fonte = "Montserrat",
+           grade = "dupla")
+
+p_stlf <- ggplot() +
+  grafico_acf(df_stlf_s2, 
+              y = valor, 
+              posicao = "lado_a_lado", 
+              lag_max = 25,
+              cor_ic = "red") +
+  labs(title = "STLF", x = "Defasagem", y = "Correlação") +
+  meu_tema(estilo = 2, escala = 1.2, fonte = "Montserrat",
+           grade = "dupla")
+
+p_arima / p_stlf
+```
+
+### Teste de Ljung-Box
+
+```{r}
+#| label: fig-ljung-credito
+#| fig-cap: "P-valores do teste de Ljung-Box para os resíduos dos modelos ARIMA e STLF, série de crédito."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+lags_credito <- c(6, 12, 18, 24)
+
+df_lb_longo_s2 <- data.frame(
+  Defasagem = rep(lags_credito, 2),
+  pvalor    = c(
+    sapply(lags_credito, function(k) Box.test(e_arima_s2, lag = k, type = "Ljung-Box")$p.value),
+    sapply(lags_credito, function(k) Box.test(e_stlf_s2,  lag = k, type = "Ljung-Box")$p.value)
+  ),
+  Modelo = rep(c("ARIMA", "STLF"), each = length(lags_credito))
+)
+
+ggplot(df_lb_longo_s2, aes(x = Defasagem, y = pvalor, color = Modelo)) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", color = "gray40", linewidth = 0.8) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 3.5) +
+  annotate("text", x = 6.3, y = 0.08, label = "α = 0,05",
+           color = "gray40", size = 8, hjust = 0) +
+  scale_color_manual(values = c("ARIMA" = "firebrick1", "STLF" = "dodgerblue1")) +
+  scale_x_continuous(breaks = lags_credito) +
+  scale_y_continuous(limits = c(0, 1),
+                     labels = function(x) gsub("\\.", ",", sprintf("%.2f", x))) +
+  labs(x = "Defasagem", y = "P-valor") +
+  legenda(nome = "Modelo", posicao = "centro-abaixo") +
+  meu_tema(estilo = 2, escala = 1.3, fonte = "Segoe UI", grade = "dupla")
+```
+
+:::
+
+A análise dos resíduos ao longo do tempo indica que os erros do STLF se distribuem de forma mais uniforme e sem tendência clara ao longo do horizonte de validação, enquanto os resíduos do ARIMA apresentam episódios de desvio mais acentuado em alguns subperíodos. 
+
+As distribuições dos resíduos são aproximadamente simétricas para ambos os modelos, embora o STLF concentre maior proporção dos erros em valores próximos de zero. 
+
+A estrutura da ACF e da PACF dos erros revela autocorrelação residual mais pronunciada nos erros do ARIMA, ao passo que os resíduos do STLF se aproximam mais do comportamento de ruído branco. O teste de Ljung-Box quantifica formalmente essa diferença por meio de estatísticas conjuntas.
+
+## Métricas de Desempenho
+
+```{r}
+#| label: tbl-metricas-credito
+#| tbl-cap: "Métricas de desempenho dos modelos avaliados na série de crédito total."
+
+df_met_s2 <- readxl::read_excel(file.path(dir_outputs_s2, "metricas_modelos.xlsx"), sheet = "Metricas") |>
+  arrange(RMSE) |>
+  formatar_metricas()
+
+tabela_generica(df_met_s2,
+                buscar = F)
+```
+
+O STLF apresenta vantagem sobre o ARIMA em todas as métricas avaliadas. Os valores de RMSE e MAE confirmam que os erros absolutos do método de decomposição são menores em média, e essa superioridade se mantém nas medidas relativas MAPE e sMAPE, indicando que o ganho não é artificialmente ampliado pelo alto nível da série. 
+
+Ambos os modelos superam a previsão ingênua, como atestam os valores de MASE inferiores a um, mas o STLF o faz com menor erro escalonado, o que reforça sua capacidade de extrair informação preditiva adicional além do simples prolongamento da última observação. 
+
+O UMBRAE corrobora a mesma conclusão de forma equilibrada. Esse conjunto de resultados contrasta com o melhor desempenho do ARIMA nos critérios de informação e ilustra de forma direta a distinção entre qualidade de ajuste ao histórico e capacidade preditiva genuína fora da amostra.
+
+## Critérios de Seleção
+
+::: {.panel-tabset}
+
+### Tabela
+
+```{r}
+#| label: tbl-criterios-credito
+#| tbl-cap: "Critérios de informação para os modelos ajustados na série de crédito."
+
+df_crit_s2 <- res_s2$criterios |>
+  mutate(across(where(is.numeric), ~ gsub("\\.", ",", sprintf("%.4f", .))))
+
+tabela_generica(df_crit_s2,
+                buscar = F)
+```
+
+### Gráfico
+
+```{r}
+#| label: fig-criterios-credito
+#| fig-cap: "Critérios de informação AIC, AICc e BIC para os modelos da série de crédito."
+#| column: page
+#| fig-width: 10
+#| fig-height: 5
+
+# Dados
+df_crit_s2_raw <- res_s2$criterios
+
+df_crit_long_s2 <- df_crit_s2_raw |>
+  tidyr::pivot_longer(-Modelo, names_to = "Criterio", values_to = "valor") |>
+  dplyr::mutate(
+    Criterio = factor(Criterio, levels = c("AIC", "AICc", "BIC")),
+    Modelo   = factor(Modelo))
+
+# Dados
+ggplot() +
+  grafico_de_barras_agrupadas(
+    data      = df_crit_long_s2,
+    variavel  = c(Criterio, Modelo),
+    valor     = valor,
+    cor_grupo = c("ARIMA" = "red3", "STLF" = "gray"),
+    percentual = FALSE,
+    rotulo = FALSE,
+    arredondar_borda = FALSE) +
+  labs(x = "Critério", y = "Valor") +
+  legenda(nome = "Modelo") +
+  meu_tema(estilo = 2, escala = 1.3, fonte = "Montserrat")
+```
+
+:::
+
+Os critérios de informação indicam que o ARIMA obteve melhor ajuste ao conjunto de treinamento, com valores de AIC, AICc e BIC menores do que os do STLF. 
+
+Esse resultado é coerente com a estrutura da série: quando a tendência de longo prazo é o componente dominante e a dependência serial é pronunciada, a modelagem estocástica tende a representar o histórico de maneira mais eficiente do que a decomposição por suavização, especialmente quando dispõe de um longo período de treinamento para estimar seus parâmetros com precisão. 
+
+No entanto, essa eficiência no ajuste ao histórico não se converteu em melhor desempenho preditivo no conjunto de teste, revelando que o ARIMA pode estar capturando nuances do passado que não se generalizam para o período de validação com a mesma fidelidade que o STLF.
+
+# Conclusões
+
+As duas séries analisadas neste projeto revelam comportamentos distintos quanto à relação entre a abordagem de modelagem adotada e o desempenho preditivo obtido.
+
+Na série de energia, o SARIMA alcançou resultados melhores do que o Holt-Winters aditivo em todas as métricas avaliadas, tanto em termos de magnitude absoluta quanto nas medidas relativas e escaladas. Esse resultado é coerente com a estrutura da série: a presença de sazonalidade semanal pronunciada e a dependência serial dos resíduos tornam o modelo estocástico mais adequado para capturar os padrões recorrentes de curto prazo. Os critérios de informação reforçam essa conclusão ao apontar um ajuste consideravelmente mais eficiente do SARIMA no conjunto de treinamento.
+
+Na série de crédito, o cenário foi diferente. Embora o ARIMA tenha apresentado critérios de informação mais favoráveis durante o treino, o STLF obteve melhores resultados preditivos no conjunto de teste em todas as métricas analisadas. Isso sugere que, nessa série, a decomposição e a atualização um passo à frente realizada pelo STLF foi mais eficaz para acompanhar a dinâmica recente do crédito do que a modelagem da dependência serial proposta pelo ARIMA. O resultado ilustra de forma clara que um bom ajuste ao histórico não garante necessariamente uma capacidade preditiva superior fora da amostra.
+
+De modo geral, as análises confirmam que a escolha do modelo deve levar em conta a estrutura temporal específica de cada série. Para a carga de energia, a abordagem ARIMA/SARIMA trouxe ganho concreto sobre a suavização exponencial. Para o crédito total, a decomposição sazonal manteve vantagem preditiva mesmo diante de um modelo com melhor desempenho no ajuste histórico.
+
+# Referências
+
+::: {#refs}
+:::
+
+```{r metadados, echo=FALSE}
+quarto_ver <- tryCatch(
+  system("quarto --version", intern = TRUE),
+  error = function(e) "desconhecido"
+)
+glue::glue(
+  "*Relatório gerado em {format(Sys.time(), '%d de %B de %Y')} · ",
+  "R {R.version$major}.{R.version$minor} · ",
+  "Quarto {quarto_ver}*"
+) |> knitr::asis_output()
+```
